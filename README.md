@@ -35,8 +35,9 @@ Same app, same schema and audit trail in all three. Details:
 app/                 React + TypeScript (Vite) front end, runtime config.json
 supabase/migrations  Database schema, RLS, audit trail, licences
 supabase/tests       Smoke test (runs on plain Postgres: supabase/tests/run.sh)
+supabase/seed        Demo company (fictional data)
 db/compat/           Supabase compatibility layer for plain Postgres (Windows app)
-tools/               fieldtrace-admin CLI: licence keys, migrate, provision, verify-chain
+tools/               fieldtrace-admin CLI (licences, migrate, provision, verify-chain), local dev server
 deploy/              Self-host guide, Docker image for the app
 desktop/             Windows app design (Tauri + bundled Postgres) — planned
 docs/                Architecture, deployment options
@@ -57,7 +58,12 @@ docs/                Architecture, deployment options
 - [x] Three deployment modes: runtime config, Connect screen, mode-aware licensing
 - [x] Signed licence keys (Ed25519) + admin CLI; expired licence = read-only
 - [x] Migration runner + self-host kit; schema proven on plain PostgreSQL
-- [ ] Setup wizard · Reports · Timesheets · Raw data · Quotes/invoices · Sales page + demo
+- [x] Stage 2 screens: dashboard (expiries, open jobs, calibration), technicians with
+      qualifications / VoCs / eye tests / suspensions, clients & sites, jobs with team,
+      status and history, audit trail viewer with integrity check, first-time setup wizard
+- [x] Void-with-reason everywhere (nothing is deleted); role-based screens
+- [x] Local dev server + demo company — see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
+- [ ] Reports (next) · Equipment screens · Timesheets · Raw data · Quotes/invoices · File uploads · Sales page + demo
 
 ## Running locally
 

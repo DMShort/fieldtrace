@@ -1,0 +1,84 @@
+-- Demo company with made-up people and clients. Used for local development
+-- and as the starting data for the website demo. Safe to run on an empty
+-- database after the migrations. All names are fictional.
+
+do $$
+declare
+  co uuid; admin uuid; mgr uuid; t1 uuid; t2 uuid; t3 uuid;
+  c1 uuid; c2 uuid; c3 uuid; s1 uuid; s2 uuid; s3 uuid; s4 uuid;
+  e1 uuid; e2 uuid; e3 uuid; j1 uuid;
+begin
+  co := ft.provision_company('Coastline NDT (Demo)', 'admin@demo.fieldtrace', 'Alex Morgan',
+                             '{raw_data,timesheets,commercial,equipment}', null);
+  update public.companies set is_demo = true, abn = '00 000 000 000', phone = '08 9000 0000',
+         email = 'office@demo.fieldtrace', address = '1 Example Way, Kwinana WA 6167'
+   where id = co;
+  select id into admin from public.company_members where company_id = co and invite_email = 'admin@demo.fieldtrace';
+
+  insert into public.company_members (company_id, invite_email, full_name, roles, is_technician, employee_no)
+    values (co, 'manager@demo.fieldtrace', 'Sam Patel', '{manager,reviewer}', true, 'E002') returning id into mgr;
+  insert into public.company_members (company_id, invite_email, full_name, roles, is_technician, employee_no)
+    values (co, 'tech@demo.fieldtrace', 'Jordan Lee', '{technician}', true, 'E014') returning id into t1;
+  insert into public.company_members (company_id, invite_email, full_name, roles, is_technician, employee_no)
+    values (co, 'casey@demo.fieldtrace', 'Casey Nguyen', '{technician}', true, 'E021') returning id into t2;
+  insert into public.company_members (company_id, invite_email, full_name, roles, is_technician, employee_no)
+    values (co, 'riley@demo.fieldtrace', 'Riley Brooks', '{technician}', true, 'E030') returning id into t3;
+
+  -- Qualifications: a mix of current, expiring soon and expired
+  insert into public.qualifications (company_id, member_id, scheme, method_code, level, sector, cert_number, issued_on, expires_on) values
+    (co, mgr, 'ISO 9712 (AINDT)', 'UT', 3, 'Multi-sector', 'AU-3-1001', current_date - 700, current_date + 1100),
+    (co, mgr, 'ISO 9712 (AINDT)', 'MT', 3, 'Multi-sector', 'AU-3-1002', current_date - 700, current_date + 1100),
+    (co, t1,  'ISO 9712 (AINDT)', 'UT', 2, 'Welds',        'AU-2-2201', current_date - 1500, current_date + 25),
+    (co, t1,  'ISO 9712 (AINDT)', 'MT', 2, 'Multi-sector', 'AU-2-2202', current_date - 900, current_date + 900),
+    (co, t1,  'ISO 9712 (AINDT)', 'PT', 2, 'Multi-sector', 'AU-2-2203', current_date - 1900, current_date - 10),
+    (co, t2,  'ISO 9712 (AINDT)', 'UT', 2, 'Welds',        'AU-2-3301', current_date - 300, current_date + 1500),
+    (co, t2,  'ISO 9712 (AINDT)', 'ET', 2, 'Tubes',        'AU-2-3302', current_date - 300, current_date + 1500),
+    (co, t3,  'PCN',              'MT', 2, 'Welds',        'PCN-77881', current_date - 400, current_date + 1400),
+    (co, t3,  'PCN',              'PT', 2, 'Welds',        'PCN-77882', current_date - 400, current_date + 1400);
+
+  insert into public.eye_tests (company_id, member_id, tested_on, expires_on, near_vision_pass, near_vision_detail, colour_vision_pass, examiner) values
+    (co, mgr, current_date - 100, current_date + 265, true, 'Jaeger J1 at 30 cm', true, 'Kwinana Optometry'),
+    (co, t1,  current_date - 200, current_date + 165, true, 'Jaeger J1 at 30 cm', true, 'Kwinana Optometry'),
+    (co, t2,  current_date - 340, current_date + 25,  true, 'Jaeger J1 at 30 cm', true, 'Rockingham Eye Care'),
+    (co, t3,  current_date - 400, current_date - 35,  true, 'Jaeger J1 at 30 cm', true, 'Rockingham Eye Care');
+
+  insert into public.clients (company_id, name, billing_email, requires_voc) values
+    (co, 'Westbay Alumina', 'accounts@westbay.example', true) returning id into c1;
+  insert into public.clients (company_id, name, billing_email) values
+    (co, 'Harbour Fabrication', 'ap@harbourfab.example') returning id into c2;
+  insert into public.clients (company_id, name, billing_email) values
+    (co, 'Southern Power Generation', 'invoices@spg.example') returning id into c3;
+  insert into public.sites (company_id, client_id, name, address) values
+    (co, c1, 'Refinery — Digestion', 'Westbay Rd, Pinjarra WA') returning id into s1;
+  insert into public.sites (company_id, client_id, name, address) values
+    (co, c1, 'Refinery — Calcination', 'Westbay Rd, Pinjarra WA') returning id into s2;
+  insert into public.sites (company_id, client_id, name, address) values
+    (co, c2, 'Workshop', 'Henderson WA') returning id into s3;
+  insert into public.sites (company_id, client_id, name, address) values
+    (co, c3, 'Unit 2 Boiler House', 'Collie WA') returning id into s4;
+
+  insert into public.vocs (company_id, member_id, method_code, client_id, procedure_ref, assessed_by, assessed_on, expires_on) values
+    (co, mgr, 'UT', c1, 'WA-UT-004', 'Westbay QA', current_date - 60, current_date + 670),
+    (co, t2,  'UT', c1, 'WA-UT-004', 'Westbay QA', current_date - 60, current_date + 670);
+
+  insert into public.equipment (company_id, category, make, model, serial_no, asset_no, method_codes) values
+    (co, 'Flaw detector', 'Example Instruments', 'FD-200', 'FD200-11873', 'CN-001', '{UT}') returning id into e1;
+  insert into public.equipment (company_id, category, make, model, serial_no, asset_no, method_codes) values
+    (co, 'Thickness gauge', 'Example Instruments', 'TG-5', 'TG5-40912', 'CN-007', '{UT}') returning id into e2;
+  insert into public.equipment (company_id, category, make, model, serial_no, asset_no, method_codes) values
+    (co, 'AC yoke', 'Magnetic Co', 'Y-7', 'Y7-2231', 'CN-012', '{MT}') returning id into e3;
+  insert into public.calibrations (company_id, equipment_id, calibrated_on, due_on, provider, cert_number) values
+    (co, e1, current_date - 120, current_date + 245, 'Perth Cal Lab', 'PCL-55120'),
+    (co, e2, current_date - 340, current_date + 20, 'Perth Cal Lab', 'PCL-54011'),
+    (co, e3, current_date - 400, current_date - 35, 'Perth Cal Lab', 'PCL-52987');
+  insert into public.equipment_assignments (company_id, equipment_id, member_id) values (co, e1, t2), (co, e2, t2), (co, e3, t3);
+
+  insert into public.jobs (company_id, client_id, site_id, client_po, title, scope, status, planned_start, planned_end, lead_member_id)
+    values (co, c1, s1, 'PO-448812', 'Digester 3 nozzle welds', 'UT of 24 nozzle-to-shell welds to WA-UT-004', 'in_progress', current_date - 2, current_date + 3, t2)
+    returning id into j1;
+  insert into public.job_members (job_id, member_id, company_id) values (j1, t2, co), (j1, mgr, co);
+  insert into public.jobs (company_id, client_id, site_id, title, scope, status, planned_start, lead_member_id)
+    values (co, c2, s3, 'Crane beam fabrication — MT', 'MT of fillet welds, AS/NZS 1554.1', 'scheduled', current_date + 4, t3);
+  insert into public.jobs (company_id, client_id, site_id, title, status, planned_start, lead_member_id)
+    values (co, c3, s4, 'Economiser tube thickness survey', 'reporting', current_date - 9, mgr);
+end $$;

@@ -1,9 +1,11 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { MODULES } from '../lib/supabase';
 import { useSession } from '../lib/session';
 
 export default function Layout() {
   const { current, memberships, setCurrentCompany, hasModule, hasRole, signOut, mode, licence } = useSession();
+  const loc = useLocation();
+  const needsSetup = hasRole('admin') && !current?.company.setup_completed_at && loc.pathname !== '/setup';
   return (
     <div className="shell">
       <header className="topbar">
@@ -27,9 +29,16 @@ export default function Layout() {
             {m.name}{!hasModule(m.key) && <span className="lock">🔒</span>}
           </NavLink>
         ))}
-        {hasRole('admin') && <><div className="navhead">Admin</div><NavLink to="/setup">Company setup</NavLink><NavLink to="/audit">Audit trail</NavLink><NavLink to="/licence">Licence</NavLink></>}
+        {hasRole('admin', 'manager', 'reviewer') && <div className="navhead">Admin</div>}
+        {hasRole('admin') && <NavLink to="/setup">Company setup</NavLink>}
+        {hasRole('admin', 'manager', 'reviewer') && <NavLink to="/audit">Audit trail</NavLink>}
+        {hasRole('admin') && <NavLink to="/licence">Licence</NavLink>}
       </nav>
-      <main className="content"><Outlet /></main>
+      <main className="content">
+        {needsSetup && <div className="banner">Finish setting up {current?.company.name}. <Link to="/setup">Start company setup →</Link></div>}
+        {current?.company.is_demo && <div className="banner demo">Demo company: made-up data, reset regularly.</div>}
+        <Outlet />
+      </main>
     </div>
   );
 }

@@ -1,0 +1,95 @@
+import { Link } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
+import { useSession } from '../lib/session';
+import { useLoad, type Job } from '../lib/data';
+import { daysUntil, fmtDate, today } from '../lib/format';
+import { Badge, Empty, ExpiryBadge, PageHeader } from '../components/ui';
+import { StatusBadge } from './Clients';
+
+interface Expiring { company_id: string; member_id: string; kind: string; label: string; expires_on: string }
+
+export default function Dashboard() {
+  const { current, hasModule } = useSession();
+  const cid = current!.company_id;
+  const horizon = new Date(Date.now() + 60 * 86_400_000).toLocaleDateString('en-CA');
+  const expiring = useLoad(() => supabase.from('expiring_items').select('*').eq('company_id', cid), [cid]);
+  const people = useLoad(() => supabase.from('company_members').select('id, full_name, active').eq('company_id', cid), [cid]);
+  const jobs = useLoad(() => supabase.from('jobs').select('*, client:clients(name), site:sites(name)').eq('company_id', cid).is('voided_at', null)
+    .in('status', ['scheduled', 'in_progress', 'reporting', 'review']).order('planned_start', { ascending: true }), [cid]);
+  const equipment = useLoad(() => hasModule('equipment')
+    ? supabase.from('equipment_status_now').select('id, category, serial_no, asset_no, cal_due_on, cal_status, usable').eq('company_id', cid).is('voided_at', null).neq('cal_status', 'current')
+    : Promise.resolve({ data: [], error: null }), [cid, hasModule('equipment')]);
+
+  const names = new Map(((people.data ?? []) as { id: string; full_name: string; active: boolean }[]).map((p) => [p.id, p]));
+  const latest = new Map<string, Expiring>();
+  for (const e of (expiring.data ?? []) as Expiring[]) {
+    const k = `${e.member_id}|${e.kind}|${e.label}`;
+    if (!latest.has(k) || latest.get(k)!.expires_on < e.expires_on) latest.set(k, e);
+  }
+  // A renewed certificate supersedes the old one, so only the latest per item counts.
+  const exp = [...latest.values()].filter((e) => e.expires_on <= horizon && names.get(e.member_id)?.active !== false)
+    .sort((a, b) => a.expires_on.localeCompare(b.expires_on));
+  const all = (jobs.data ?? []) as Job[];
+  const byStatus = (s: string) => all.filter((j) => j.status === s);
+  const kindLabel: Record<string, string> = { qualification: 'Cert', voc: 'VoC', eye_test: 'Eye test' };
+
+  return (
+    <section>
+      <PageHeader title={`Good ${greeting()}`} sub={`${current!.company.name} · ${fmtDate(today())}`} />
+      <div className="stats">
+        <Link to="/jobs" className="stat card"><b>{byStatus('in_progress').length}</b><span>In progress</span></Link>
+        <Link to="/jobs" className="stat card"><b>{byStatus('scheduled').length}</b><span>Scheduled</span></Link>
+        <Link to="/jobs" className="stat card"><b>{byStatus('reporting').length + byStatus('review').length}</b><span>Reporting / review</span></Link>
+        <Link to="/people" className="stat card"><b className={exp.some((e) => daysUntil(e.expires_on)! < 0) ? 'bad' : exp.length ? 'amber' : ''}>{exp.length}</b><span>Expired or due in 60 days</span></Link>
+      </div>
+
+      <div className="grid2">
+        <div className="card">
+          <h3>Expiring and expired</h3>
+          {exp.length === 0 ? <Empty>Nothing due in the next 60 days.</Empty> : (
+            <ul className="plain">
+              {exp.map((e) => (
+                <li key={`${e.member_id}${e.kind}${e.label}`} className="line">
+                  <span><Link to={`/people/${e.member_id}`}>{names.get(e.member_id)?.full_name ?? '…'}</Link> <span className="muted small">{e.kind === 'eye_test' ? 'Eye test' : `${kindLabel[e.kind] ?? e.kind}: ${e.label}`}</span></span>
+                  <ExpiryBadge date={e.expires_on} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="card">
+          <h3>Open jobs</h3>
+          {all.length === 0 ? <Empty>No open jobs.</Empty> : (
+            <ul className="plain">
+              {all.slice(0, 10).map((j) => (
+                <li key={j.id} className="line">
+                  <span><Link to={`/jobs/${j.id}`}><span className="jobno">{j.job_number}</span> {j.title}</Link> <span className="muted small">{j.client?.name}</span></span>
+                  <StatusBadge s={j.status} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+
+      {hasModule('equipment') && ((equipment.data ?? []) as unknown[]).length > 0 && (
+        <div className="card">
+          <h3>Equipment calibration</h3>
+          <ul className="plain">
+            {((equipment.data ?? []) as { id: string; category: string; serial_no: string; asset_no: string | null; cal_due_on: string | null; usable: boolean }[]).map((e) => (
+              <li key={e.id} className="line">
+                <span>{e.category} <span className="muted small">{e.asset_no ?? ''} S/N {e.serial_no}</span></span>
+                {e.cal_due_on ? <ExpiryBadge date={e.cal_due_on} warnDays={30} /> : <Badge tone="bad">No calibration</Badge>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
+}
