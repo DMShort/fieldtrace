@@ -96,13 +96,28 @@ and each change shows who, when, what changed — and why, once signed.
    edit requires a reason (`ft.set_change_reason('…')` sets it for the
    transaction; the trigger refuses the edit without one). Drafts don't need
    reasons but are still logged.
-5. **Revisions.** Issuing an amended report creates Rev 1, Rev 2… The issued
-   PDF for each revision is kept with its hash and is never overwritten.
+5. **Revisions.** Issuing an amended report creates Rev 1, Rev 2… A copy of
+   each issued revision is kept exactly as sent and never overwritten; its
+   hash is stored internally so it can be proven unchanged later.
 6. **Server time only.** Timestamps come from the database (`now()`), never
    from the device, so dates and times can't be faked from a phone. Device
    time is kept alongside for field entries made offline.
 7. **Signatures.** Technician sign, reviewer sign, client acceptance — each is
    a record (who, when, which revision, the content hash they signed).
+8. **Client reports vs company records.** The report issued to a client is
+   **just the report**: the normal report content, report number, revision,
+   date and signatures, laid out as the company's own report. No audit
+   trail, edit history, hashes, QR codes or system IDs on it.
+   Everything else — edit history, raw-data changes, who changed what and
+   why, qualification and equipment status at the time, chain checks — stays
+   inside Fieldtrace for the company's own use and for audits (NATA, client
+   or certification-body audits, internal QA).
+9. **Audit pack.** For an audit, a manager can export a pack for a job,
+   report, technician or date range: the issued report(s), all revisions, the
+   full change history with reasons, linked raw data, technician
+   qualifications/VoCs/eye tests and equipment calibration as they stood on
+   the day, and a chain-integrity statement. Exported only on request, for
+   auditors — never sent to clients automatically.
 
 ## 4. People, qualifications and technique permissions
 
@@ -155,7 +170,10 @@ and each change shows who, when, what changed — and why, once signed.
   each cell edit audited. Reports pull from worksheets rather than retyping.
 - Field mode works offline on phone/tablet (PWA, local queue) and syncs; the
   sync keeps device timestamps but the server timestamps on arrival.
-- Output: PDF (issued, hashed) and editable .docx for companies that want it.
+- Output to the client: the report only (PDF, and editable .docx for
+  companies that want it), in the company's own layout — see §3 item 8.
+- Internally kept with each issue: the exact copy sent, its hash, the
+  revision, who issued it and to whom.
 - Later: hooks to import from DS Tools (WeldView, Tank, ISO Drawer, Bolt Map)
   — kept as optional imports, not dependencies.
 
@@ -175,12 +193,13 @@ and each change shows who, when, what changed — and why, once signed.
    expiry warnings.
 3. **Clients, sites, jobs** — job numbers.
 4. **Reports (base product)** — one method end to end (UT thickness is the
-   simplest), PDF issue, revisions, sign-off.
+   simplest), PDF issue, revisions, sign-off, audit trail viewer.
 5. **Setup wizard + vendor provisioning.**
 6. **Equipment & consumables.**
 7. **Timesheets.**
 8. **Raw data worksheets.**
 9. **Quotes & invoices.**
+   Audit pack export (alongside reports, before first sale).
 10. Sales page + demo company on the DS Technical site.
 
 ## 10. Before selling (non-code)

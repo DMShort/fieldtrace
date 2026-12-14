@@ -81,10 +81,11 @@ tamper with it:
 - **Hosted:** only you have database superuser access, so the customer's
   records are protected even from the customer's own admins.
 - **Self-hosted / local:** the customer's DBA could rewrite the whole chain
-  and recompute the hashes. To make that detectable, each issued report PDF
-  carries the audit chain hash at the time of issue, and the app can export a
-  signed *chain checkpoint* the customer can file. A later rewrite won't
-  match those checkpoints. (Optional later: anchor checkpoints with you.)
+  and recompute the hashes. To make that detectable, the app saves regular
+  *chain checkpoints* (the chain's latest hash, signed and dated) that the
+  company files in its quality records or includes in an audit pack. A later
+  rewrite won't match them. Nothing about this goes on client reports.
+  (Optional later: checkpoints also lodged with you.)
 - For NATA-accredited customers, say in the sales material that hosted gives
   the strongest independence of records.
 
@@ -130,7 +131,7 @@ Full steps in `deploy/self-host/SETUP.md`.
 - **After the reports module:** Windows app (Tauri + bundled Postgres) — best
   built once the main screens exist, since it wraps them.
 - **Before first self-host sale:** export/import between options, chain
-  checkpoints on issued PDFs.
+  checkpoints and the audit pack export.
 
 ## Business notes
 
