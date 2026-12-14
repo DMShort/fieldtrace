@@ -1,7 +1,18 @@
 #!/usr/bin/env bash
-# Runs the migrations + smoke test on a throw-away plain PostgreSQL database.
-# Usage: DBURL=postgres://user@host:port/dbname supabase/tests/run.sh
+# Runs all database tests on throw-away plain PostgreSQL databases.
+# Usage: PGADMIN=postgres://user@host:port supabase/tests/run.sh
+#   (needs permission to create and drop databases ft_test_*)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-node tools/fieldtrace-admin.mjs migrate --db-url "$DBURL"
-psql "$DBURL" -X -v ON_ERROR_STOP=1 -f supabase/tests/smoke.sql
+BASE="${PGADMIN:?set PGADMIN to a server URL without a database name, e.g. postgres://postgres@localhost:5432}"
+fresh() { psql "$BASE/postgres" -q -c "drop database if exists $1" -c "create database $1" >/dev/null; node tools/fieldtrace-admin.mjs migrate --db-url "$BASE/$1" >/dev/null; }
+
+echo "── smoke (foundation, security rules, audit chain, licences)"
+fresh ft_test_smoke
+psql "$BASE/ft_test_smoke" -X -q -v ON_ERROR_STOP=1 -f supabase/tests/smoke.sql > /tmp/ft_smoke.out 2>&1 || { cat /tmp/ft_smoke.out; exit 1; }
+grep -q "tamper_detected" /tmp/ft_smoke.out && echo "PASS  smoke script completed (expected refusals shown in /tmp/ft_smoke.out)"
+
+echo "── reports workflow"
+fresh ft_test_reports
+psql "$BASE/ft_test_reports" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql
+psql "$BASE/ft_test_reports" -X -q -f supabase/tests/reports.sql 2>&1 | grep -v '^$'
