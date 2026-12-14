@@ -1,0 +1,15 @@
+const { parsePaste, nextLocations, readingStatus } = await import('../src/reports/templates.ts');
+const eq = (a, b, n) => { const ok = JSON.stringify(a) === JSON.stringify(b); console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(a)); if (!ok) process.exitCode = 1; };
+eq(nextLocations('A9', 3), ['A10','A11','A12'], 'next after A9');
+eq(nextLocations('TML-07', 2), ['TML-08','TML-09'], 'zero padded');
+eq(nextLocations(null, 2), ['P1','P2'], 'empty start');
+eq(nextLocations('North', 1), ['North-1'], 'no number');
+eq(parsePaste('A1\t11.9\nA2\t10,2\tpitting\nA3\tNo access'), [{location:'A1',value:11.9,comment:null},{location:'A2',value:10.2,comment:'pitting'},{location:'A3',value:null,comment:'No access'}], 'tab paste incl. comma decimal');
+eq(parsePaste('11.9\n12.0\n'), [{location:null,value:11.9,comment:null},{location:null,value:12,comment:null}], 'values only');
+eq(readingStatus(10.4, 12, 10.5), 'below_min', 'below min');
+eq(readingStatus(11, 12, 10.5), 'below_nominal', 'below nominal');
+eq(readingStatus(12.1, 12, 10.5), 'ok', 'ok');
+eq(readingStatus(null, 12, 10.5), 'none', 'blank');
+eq(parsePaste('12,4'), [{location:null,value:12.4,comment:null}], 'lone comma decimal');
+eq(parsePaste('B1, 11.8'), [{location:'B1',value:11.8,comment:null}], 'csv comma');
+eq(parsePaste('B2;10,9;thin'), [{location:'B2',value:10.9,comment:'thin'}], 'semicolon csv with comma decimal');

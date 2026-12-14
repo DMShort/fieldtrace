@@ -1,0 +1,40 @@
+/* Client copy: plain, printable, A4. Deliberately neutral so it reads as the
+   company's own report, not as Fieldtrace. */
+.paper-wrap { background: #4a5257; min-height: 100vh; padding: 0 0 40px; }
+.paper-tools { position: sticky; top: 0; display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 10px 20px; background: #0b1013; border-bottom: 1px solid #26323a; z-index: 2; }
+.paper { background: #fff; color: #111; width: 210mm; min-height: 297mm; margin: 24px auto; padding: 16mm 15mm 18mm; box-shadow: 0 4px 30px rgba(0,0,0,.4);
+  font: 10pt/1.4 'Segoe UI', Arial, sans-serif; }
+.paper h1.p-title { font-size: 15pt; margin: 6mm 0 4mm; color: #111; }
+.paper h2 { font-size: 11pt; margin: 6mm 0 2mm; padding-bottom: 1mm; border-bottom: 1.5px solid #222; color: #111; break-after: avoid; }
+.p-head { display: flex; justify-content: space-between; gap: 10mm; border-bottom: 2px solid #222; padding-bottom: 4mm; }
+.p-company { font-size: 14pt; font-weight: 700; }
+.p-small { font-size: 8.5pt; color: #444; }
+.p-id { text-align: right; } .p-kind { font-weight: 700; font-size: 11pt; margin-bottom: 1mm; }
+.p-kv { border-collapse: collapse; font-size: 9.5pt; } .p-kv th { text-align: left; font-weight: 600; color: #333; padding: 1mm 4mm 1mm 0; white-space: nowrap; vertical-align: top; }
+.p-kv td { padding: 1mm 0; }
+.p-id .p-kv { margin-left: auto; }
+.p-kv.cols2 { width: 100%; } .p-kv.cols2 tbody { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8mm; }
+.p-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
+.p-table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+.p-table th { background: #eceff1; text-align: left; padding: 1.5mm 2mm; border: 0.5px solid #999; font-weight: 600; }
+.p-table td { padding: 1.2mm 2mm; border: 0.5px solid #bbb; }
+.p-table td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.p-table thead { display: table-header-group; }
+.p-table tr { break-inside: avoid; }
+.p-low td { background: #fdecea; font-weight: 600; }
+.p-summary { display: flex; flex-wrap: wrap; gap: 2mm 6mm; margin: 0 0 3mm; font-size: 9.5pt; }
+.p-text { white-space: pre-wrap; margin: 0; }
+.p-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; margin-top: 10mm; break-inside: avoid; }
+.p-sign > div { border-top: 1px solid #222; padding-top: 2mm; }
+.p-label { font-size: 8pt; text-transform: uppercase; letter-spacing: .5px; color: #555; }
+.p-name { font-weight: 700; font-size: 11pt; }
+.p-foot { margin-top: 10mm; font-size: 8pt; color: #666; text-align: center; }
+
+@page { size: A4; margin: 12mm 12mm 14mm;
+  @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt Arial, sans-serif; color: #666; } }
+@media print {
+  .no-print { display: none !important; }
+  html, body, .paper-wrap { background: #fff !important; padding: 0 !important; }
+  .paper { box-shadow: none; margin: 0; width: auto; min-height: 0; padding: 0; }
+  .p-foot { display: none; }
+}

@@ -131,3 +131,20 @@ textarea { padding: 10px; border-radius: 8px; border: 1px solid var(--line); bac
   .tbl { display: block; overflow-x: auto; white-space: nowrap; }
 }
 .shell > * { min-width: 0; }
+
+/* Report editor */
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 14px; } .span3 { grid-column: 1 / -1; }
+.fs { border: 0; border-top: 1px solid var(--line); margin: 6px 0 0; padding: 10px 0 0; } .fs legend { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 1px; padding-right: 8px; }
+input:disabled, select:disabled, textarea:disabled { opacity: .75; background: transparent; }
+.summary { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin: 4px 0 10px; color: var(--muted); font-size: 13px; } .summary b { color: var(--text); font-size: 15px; margin-left: 4px; }
+.tbl.grid td { padding: 4px; vertical-align: middle; } .tbl.grid input { padding: 10px; font-size: 16px; } .tbl.grid input.num { text-align: right; max-width: 120px; font-variant-numeric: tabular-nums; }
+.tbl.grid tr.lowrow td { background: rgba(224,87,79,.08); }
+.inline-add { display: flex; gap: 8px; margin-top: 8px; }
+.workflow { border-color: #33454f; } .wf-submitted { border-color: #5c4a1f; } .wf-approved { border-color: #1f5c54; } .wf-issued { border-color: #2b5a3d; }
+.wf-steps { list-style: none; display: flex; gap: 0; padding: 0; margin: 0 0 12px; counter-reset: s; }
+.wf-steps li { flex: 1; text-align: center; padding: 6px 4px; font-size: 13px; color: var(--muted); border-bottom: 3px solid var(--line); }
+.wf-steps li.done { color: var(--ok); border-color: var(--ok); } .wf-steps li.on { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+.wf-body p { margin: 6px 0; } .problems { margin: 4px 0 10px; padding-left: 18px; color: var(--amber); } .okline-text { color: var(--ok); }
+a.btn { display: inline-block; background: var(--accent); color: #062420; border-radius: 8px; padding: 9px 14px; font-weight: 600; text-decoration: none; font-size: 14px; }
+.issued-list { margin-top: 10px; } .issued-list summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+@media (max-width: 760px) { .grid3 { grid-template-columns: 1fr; } }

@@ -11,6 +11,9 @@ import Audit from './pages/Audit';
 import Setup from './pages/Setup';
 import Licence from './pages/Licence';
 import { ModuleGate, Placeholder } from './pages/Placeholder';
+import Reports from './reports/Reports';
+import ReportEditor from './reports/ReportEditor';
+import ClientReport from './reports/ClientReport';
 
 function Routed() {
   const { session, loading, current, hasRole } = useSession();
@@ -22,6 +25,7 @@ function Routed() {
 
   return (
     <Routes>
+      <Route path="reports/:id/issued/:issueId" element={<ClientReport />} />
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
         <Route path="jobs" element={<Jobs />} />
@@ -30,7 +34,8 @@ function Routed() {
         <Route path="people/:id" element={<Person />} />
         <Route path="clients" element={<Clients />} />
         <Route path="clients/:id" element={<ClientDetail />} />
-        <Route path="reports" element={<Placeholder title="Reports" note="Next stage: report templates per method, sign-off checks and issuing." />} />
+        <Route path="reports" element={<Reports />} />
+        <Route path="reports/:id" element={<ReportEditor />} />
         <Route path="raw-data" element={<ModuleGate module="raw_data" title="Raw data"><Placeholder title="Raw data" /></ModuleGate>} />
         <Route path="timesheets" element={<ModuleGate module="timesheets" title="Timesheets"><Placeholder title="Timesheets" /></ModuleGate>} />
         <Route path="commercial" element={<ModuleGate module="commercial" title="Quotes & invoices"><Placeholder title="Quotes & invoices" /></ModuleGate>} />
