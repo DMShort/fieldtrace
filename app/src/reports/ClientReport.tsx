@@ -95,7 +95,7 @@ export function ReportPaper({ s }: { s: Snapshot }) {
         <tbody>{s.readings.map((r, k) => {
           const st = readingStatus(r.value === null ? null : Number(r.value), num(r.nominal) ?? nominal, num(r.min_allowed) ?? min);
           return <tr key={k} className={st === 'below_min' ? 'p-low' : ''}><td>{k + 1}</td><td>{r.location}</td><td className="n">{r.value === null ? '—' : Number(r.value).toFixed(2)}</td>
-            <td>{st === 'below_min' ? 'Below minimum' : st === 'below_nominal' ? 'Below nominal' : st === 'ok' ? 'Acceptable' : 'Not recorded'}</td><td>{r.comment ?? ''}</td></tr>;
+            <td>{st === 'below_min' ? 'Below minimum' : st === 'none' ? 'Not recorded' : st === 'below_nominal' && min === null ? 'Below nominal' : 'Acceptable'}</td><td>{r.comment ?? ''}</td></tr>;
         })}</tbody>
       </table>
 

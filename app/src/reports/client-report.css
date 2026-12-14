@@ -11,7 +11,8 @@
 .p-small { font-size: 8.5pt; color: #444; }
 .p-id { text-align: right; } .p-kind { font-weight: 700; font-size: 11pt; margin-bottom: 1mm; }
 .p-kv { border-collapse: collapse; font-size: 9.5pt; } .p-kv th { text-align: left; font-weight: 600; color: #333; padding: 1mm 4mm 1mm 0; white-space: nowrap; vertical-align: top; }
-.p-kv td { padding: 1mm 0; }
+.p-kv td { padding: 1mm 0; vertical-align: top; }
+.p-id .p-kv td { white-space: nowrap; text-align: right; }
 .p-id .p-kv { margin-left: auto; }
 .p-kv.cols2 { width: 100%; } .p-kv.cols2 tbody { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8mm; }
 .p-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }

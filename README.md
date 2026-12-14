@@ -63,7 +63,11 @@ docs/                Architecture, deployment options
       status and history, audit trail viewer with integrity check, first-time setup wizard
 - [x] Void-with-reason everywhere (nothing is deleted); role-based screens
 - [x] Local dev server + demo company — see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
-- [ ] Reports (next) · Equipment screens · Timesheets · Raw data · Quotes/invoices · File uploads · Sales page + demo
+- [x] **Reports (base module)** — UT thickness survey template; editor with equipment picker
+      (calibration-checked) and fast readings grid (Enter-to-next, paste from Excel/gauge export);
+      sign → review/return → issue → revise, enforced by the database; issued copies frozen with
+      a fingerprint; clean A4 client copy (report only) to print or save as PDF
+- [ ] More report templates (MT, PT, UT weld, VT, ET, MFL tank floor) · Photos · Equipment screens · Timesheets · Raw data · Quotes/invoices · File uploads · Sales page + demo
 
 ## Running locally
 
@@ -101,6 +105,15 @@ node tools/fieldtrace-admin.mjs issue --company "Acme NDT" --deployment self_hos
 
 Back up `~/.fieldtrace/licence-signing-key.pem` offline. If it's lost you
 can't renew anyone; if it leaks, anyone can make keys.
+
+## Tests
+
+```bash
+PGADMIN=postgres://postgres@localhost:5432 supabase/tests/run.sh   # database: security, audit chain, licences, report workflow
+cd app && npm test                                                  # readings parsing / numbering
+python app/tests/e2e/report_editor.py                               # browser: report editor   (dev server running)
+python app/tests/e2e/report_workflow.py                             # browser: sign → issue → revise, client copy
+```
 
 ## Deploy (hosted)
 

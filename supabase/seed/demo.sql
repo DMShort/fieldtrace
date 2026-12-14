@@ -11,7 +11,7 @@ begin
   co := ft.provision_company('Coastline NDT (Demo)', 'admin@demo.fieldtrace', 'Alex Morgan',
                              '{raw_data,timesheets,commercial,equipment}', null);
   update public.companies set is_demo = true, abn = '00 000 000 000', phone = '08 9000 0000',
-         email = 'office@demo.fieldtrace', address = '1 Example Way, Kwinana WA 6167'
+         email = 'office@coastline-ndt.example', address = '1 Example Way, Kwinana WA 6167'
    where id = co;
   select id into admin from public.company_members where company_id = co and invite_email = 'admin@demo.fieldtrace';
 
