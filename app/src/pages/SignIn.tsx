@@ -1,0 +1,39 @@
+import { useState } from 'react';
+import { supabase, supabaseConfigured } from '../lib/supabase';
+
+export default function SignIn() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setMsg(null);
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) setMsg(error.message);
+    setBusy(false);
+  }
+
+  async function magicLink() {
+    if (!email) { setMsg('Enter your email first.'); return; }
+    const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+    setMsg(error ? error.message : 'Check your email for a sign-in link.');
+  }
+
+  return (
+    <div className="signin">
+      <form onSubmit={submit} className="card">
+        <div className="brand big"><span className="mark">◆</span> Fieldtrace</div>
+        <p className="muted">Inspection reporting with full traceability.</p>
+        {!supabaseConfigured && <p className="warn">Not connected: set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.</p>}
+        <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required /></label>
+        <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>
+        <button disabled={busy}>Sign in</button>
+        <button type="button" className="ghost" onClick={magicLink}>Email me a sign-in link</button>
+        {msg && <p className="msg">{msg}</p>}
+        <p className="muted small">Accounts are set up by your company administrator.</p>
+      </form>
+    </div>
+  );
+}

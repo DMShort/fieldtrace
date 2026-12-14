@@ -1,0 +1,5 @@
+project_id = "fieldtrace"
+
+[api]
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]

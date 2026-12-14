@@ -1,0 +1,43 @@
+:root {
+  --bg: #0f1418; --panel: #172026; --line: #26323a; --text: #e6edf1; --muted: #8b9aa4;
+  --accent: #2fb5a3; --ok: #3fbf6f; --amber: #e0a33a; --bad: #e0574f;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text); background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+button { background: var(--accent); color: #062420; border: 0; border-radius: 8px; padding: 10px 14px; font-weight: 600; cursor: pointer; }
+button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+input, select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 16px; }
+label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
+h1 { font-size: 22px; margin: 0 0 6px; }
+.muted { color: var(--muted); } .small { font-size: 13px; }
+.warn { color: var(--amber); } .msg { color: var(--accent); }
+.center { display: grid; place-items: center; min-height: 100vh; padding: 24px; text-align: center; }
+.brand { font-weight: 700; letter-spacing: .3px; } .brand.big { font-size: 26px; }
+.mark { color: var(--accent); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 12px 0; }
+.signin { display: grid; place-items: center; min-height: 100vh; padding: 16px; }
+.signin .card { width: min(380px, 100%); display: grid; gap: 14px; }
+
+.shell { display: grid; grid-template: 'top top' 56px 'nav main' 1fr / 220px 1fr; min-height: 100vh; }
+.topbar { grid-area: top; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: #0b1013; border-bottom: 1px solid var(--line); }
+.topbar .company { color: var(--muted); flex: 1; } .topbar select { width: auto; flex: 1; max-width: 280px; }
+.sidenav { grid-area: nav; display: flex; flex-direction: column; padding: 12px; gap: 2px; border-right: 1px solid var(--line); }
+.sidenav a { color: var(--text); text-decoration: none; padding: 9px 10px; border-radius: 8px; display: flex; justify-content: space-between; }
+.sidenav a.active { background: var(--panel); color: var(--accent); }
+.sidenav a.locked { color: var(--muted); } .lock { font-size: 12px; }
+.navhead { margin: 14px 10px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+.content { grid-area: main; padding: 24px; max-width: 1100px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; border: 1px solid; }
+.chip.ok { color: var(--ok); border-color: var(--ok); } .chip.amber { color: var(--amber); border-color: var(--amber); }
+.chip.bad { color: var(--bad); border-color: var(--bad); text-decoration: line-through; }
+.locked-card { border-color: var(--amber); }
+
+@media (max-width: 760px) {
+  .shell { grid-template: 'top' 56px 'nav' auto 'main' 1fr / 1fr; }
+  .sidenav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .sidenav a { white-space: nowrap; } .navhead { display: none; }
+  .content { padding: 16px; }
+}
