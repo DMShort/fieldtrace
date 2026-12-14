@@ -41,3 +41,4 @@ h1 { font-size: 22px; margin: 0 0 6px; }
   .sidenav a { white-space: nowrap; } .navhead { display: none; }
   .content { padding: 16px; }
 }
+textarea { padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: 13px ui-monospace, monospace; }

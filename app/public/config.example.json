@@ -1,0 +1,6 @@
+{
+  "mode": "self_hosted",
+  "supabaseUrl": "https://YOUR-PROJECT.supabase.co",
+  "supabaseAnonKey": "YOUR-ANON-KEY",
+  "companyName": "Your Company"
+}

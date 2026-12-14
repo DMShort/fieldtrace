@@ -3,7 +3,7 @@ import { MODULES } from '../lib/supabase';
 import { useSession } from '../lib/session';
 
 export default function Layout() {
-  const { current, memberships, setCurrentCompany, hasModule, hasRole, signOut } = useSession();
+  const { current, memberships, setCurrentCompany, hasModule, hasRole, signOut, mode, licence } = useSession();
   return (
     <div className="shell">
       <header className="topbar">
@@ -13,6 +13,7 @@ export default function Layout() {
             {memberships.map((m) => <option key={m.company_id} value={m.company_id}>{m.company.name}</option>)}
           </select>
         ) : <div className="company">{current?.company.name}</div>}
+        {mode !== 'hosted' && (!licence || licence.expired) && <span className="chip bad">{licence ? 'Licence expired · read-only' : 'No licence · read-only'}</span>}
         <button className="ghost" onClick={signOut}>Sign out</button>
       </header>
       <nav className="sidenav">
@@ -26,7 +27,7 @@ export default function Layout() {
             {m.name}{!hasModule(m.key) && <span className="lock">🔒</span>}
           </NavLink>
         ))}
-        {hasRole('admin') && <><div className="navhead">Admin</div><NavLink to="/setup">Company setup</NavLink><NavLink to="/audit">Audit trail</NavLink></>}
+        {hasRole('admin') && <><div className="navhead">Admin</div><NavLink to="/setup">Company setup</NavLink><NavLink to="/audit">Audit trail</NavLink><NavLink to="/licence">Licence</NavLink></>}
       </nav>
       <main className="content"><Outlet /></main>
     </div>

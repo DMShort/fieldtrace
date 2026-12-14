@@ -18,13 +18,28 @@ Sold per company. Separate product from DS Tools.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and build order.
 
+## Where the data lives — three options
+
+| Option | Data held by | Guide |
+|---|---|---|
+| **Hosted** | DS Technical (Supabase, Sydney) | below |
+| **Self-hosted** | Customer — their Supabase account or their own server | [deploy/self-host/SETUP.md](deploy/self-host/SETUP.md) |
+| **Local (Windows)** | Customer, on one PC | [desktop/README.md](desktop/README.md) (planned) |
+
+Same app, same schema and audit trail in all three. Details:
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ## Repo layout
 
 ```
-app/                 React + TypeScript (Vite) front end → Cloudflare Pages
-supabase/migrations  Database schema, RLS, audit trail
-supabase/tests       SQL smoke test
-docs/                Architecture and decisions
+app/                 React + TypeScript (Vite) front end, runtime config.json
+supabase/migrations  Database schema, RLS, audit trail, licences
+supabase/tests       Smoke test (runs on plain Postgres: supabase/tests/run.sh)
+db/compat/           Supabase compatibility layer for plain Postgres (Windows app)
+tools/               fieldtrace-admin CLI: licence keys, migrate, provision, verify-chain
+deploy/              Self-host guide, Docker image for the app
+desktop/             Windows app design (Tauri + bundled Postgres) — planned
+docs/                Architecture, deployment options
 ```
 
 ## Status — Stage 1 (foundation)
@@ -39,6 +54,9 @@ docs/                Architecture and decisions
 - [x] Equipment, calibrations, assignments, consumables (module-gated)
 - [x] Vendor-only `ft.provision_company()`
 - [x] App shell: sign in, company switcher, module gating, technician authorisation view
+- [x] Three deployment modes: runtime config, Connect screen, mode-aware licensing
+- [x] Signed licence keys (Ed25519) + admin CLI; expired licence = read-only
+- [x] Migration runner + self-host kit; schema proven on plain PostgreSQL
 - [ ] Setup wizard · Reports · Timesheets · Raw data · Quotes/invoices · Sales page + demo
 
 ## Running locally
@@ -65,7 +83,20 @@ select ft.provision_company('Acme NDT', 'admin@acme.com.au', 'Alice Admin',
 The admin then signs in with that email and is linked to the company
 automatically.
 
-## Deploy
+## Licence keys (vendor only)
+
+```bash
+cd tools && npm install && cd ..
+node tools/fieldtrace-admin.mjs keygen      # once — private key goes to ~/.fieldtrace/, NEVER commit it
+git add licence-public-key.txt               # public key: safe to commit, baked into the app build
+node tools/fieldtrace-admin.mjs issue --company "Acme NDT" --deployment self_hosted \
+     --modules timesheets,equipment --valid-until 2027-12-31 --seats 10 --out acme.lic
+```
+
+Back up `~/.fieldtrace/licence-signing-key.pem` offline. If it's lost you
+can't renew anyone; if it leaks, anyone can make keys.
+
+## Deploy (hosted)
 
 Cloudflare Pages: root `app`, build `npm run build`, output `dist`, env vars
 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.

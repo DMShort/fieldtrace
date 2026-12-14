@@ -1,15 +1,33 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { AppConfig } from './config';
 
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.2.0';
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+let client: SupabaseClient | null = null;
+let config: AppConfig | null = null;
 
-export const supabaseConfigured = Boolean(url && key);
+// Called once at start-up with the runtime config.
+export function initSupabase(c: AppConfig) {
+  config = c;
+  client = createClient(c.supabaseUrl, c.supabaseAnonKey, {
+    // The app version goes on every request so the audit trail records it.
+    global: { headers: { 'x-app-version': APP_VERSION } },
+  });
+  return client;
+}
 
-// The app version goes on every request so the audit trail records it.
-export const supabase = createClient(url ?? 'http://localhost:54321', key ?? 'missing-key', {
-  global: { headers: { 'x-app-version': APP_VERSION } },
+export function getConfig(): AppConfig {
+  if (!config) throw new Error('Fieldtrace not configured');
+  return config;
+}
+
+// Lazily bound so modules can import `supabase` before start-up finishes.
+export const supabase = new Proxy({} as SupabaseClient, {
+  get(_t, prop) {
+    if (!client) throw new Error('Supabase used before initSupabase()');
+    const v = (client as unknown as Record<string | symbol, unknown>)[prop];
+    return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(client) : v;
+  },
 });
 
 export type ModuleKey = 'reports' | 'raw_data' | 'timesheets' | 'commercial' | 'equipment';

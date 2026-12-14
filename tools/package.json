@@ -1,0 +1,7 @@
+{
+  "name": "fieldtrace-admin",
+  "private": true,
+  "type": "module",
+  "bin": { "fieldtrace-admin": "./fieldtrace-admin.mjs" },
+  "dependencies": { "pg": "^8.13.0" }
+}

@@ -3,6 +3,7 @@ import { SessionProvider, useSession } from './lib/session';
 import Layout from './components/Layout';
 import SignIn from './pages/SignIn';
 import People from './pages/People';
+import Licence from './pages/Licence';
 import { ModuleGate, Placeholder } from './pages/Placeholder';
 
 function Routed() {
@@ -24,6 +25,7 @@ function Routed() {
         <Route path="commercial" element={<ModuleGate module="commercial" title="Quotes & invoices"><Placeholder title="Quotes & invoices" /></ModuleGate>} />
         <Route path="equipment" element={<ModuleGate module="equipment" title="Equipment"><Placeholder title="Equipment" /></ModuleGate>} />
         <Route path="setup" element={<Placeholder title="Company setup" note="First-time setup wizard: company, technicians, clients, equipment, rates, numbering." />} />
+        <Route path="licence" element={<Licence />} />
         <Route path="audit" element={<Placeholder title="Audit trail" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

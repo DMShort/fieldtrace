@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { supabase, type ModuleKey } from './supabase';
+import { supabase, getConfig, type ModuleKey } from './supabase';
+import type { DeploymentMode } from './config';
+import { verifyLicence, type LicencePayload } from './licence';
 
 export type Role = 'admin' | 'manager' | 'reviewer' | 'technician' | 'office';
 
@@ -22,6 +24,9 @@ interface Ctx {
   hasModule: (k: ModuleKey) => boolean;
   hasRole: (...r: Role[]) => boolean;
   signOut: () => Promise<void>;
+  mode: DeploymentMode;
+  licence: { payload: LicencePayload; expired: boolean } | null;
+  refreshModules: () => void;
 }
 
 const SessionContext = createContext<Ctx | null>(null);
@@ -32,6 +37,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(() => localStorageGet('ft.company'));
   const [modules, setModules] = useState<Set<ModuleKey>>(new Set(['reports']));
+  const [licence, setLicence] = useState<Ctx['licence']>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const mode = getConfig().mode;
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -62,22 +70,37 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const current = memberships.find((m) => m.company_id === currentId) ?? null;
 
+  // Modules: hosted = what the database says. Self-hosted/local = what the
+  // database says AND what a correctly signed, in-date licence key allows.
   useEffect(() => {
     if (!current) return;
     localStorageSet('ft.company', current.company_id);
-    supabase
-      .from('company_modules')
-      .select('module_key, active, valid_until')
-      .eq('company_id', current.company_id)
-      .then(({ data }) => {
-        const today = new Date().toISOString().slice(0, 10);
-        const on = new Set<ModuleKey>(['reports']);
-        for (const m of data ?? []) {
-          if (m.active && (!m.valid_until || m.valid_until >= today)) on.add(m.module_key as ModuleKey);
+    (async () => {
+      const today = new Date().toISOString().slice(0, 10);
+      const { data } = await supabase.from('company_modules')
+        .select('module_key, active, valid_until').eq('company_id', current.company_id);
+      const rows = data ?? [];
+      const on = new Set<ModuleKey>();
+      if (!rows.some((m) => m.module_key === 'reports')) on.add('reports');
+      for (const m of rows) {
+        if (m.active && (!m.valid_until || m.valid_until >= today)) on.add(m.module_key as ModuleKey);
+      }
+      if (mode !== 'hosted') {
+        const { data: lic } = await supabase.from('licences').select('token')
+          .eq('company_id', current.company_id).is('voided_at', null)
+          .order('applied_at', { ascending: false }).limit(1).maybeSingle();
+        const check = lic ? await verifyLicence(lic.token) : null;
+        if (check?.valid && check.payload.deployment === mode) {
+          setLicence({ payload: check.payload, expired: check.expired });
+          for (const k of [...on]) if (check.expired || !check.payload.modules.includes(k)) on.delete(k);
+        } else {
+          setLicence(null);
+          on.clear();               // no valid key: read-only
         }
-        setModules(on);
-      });
-  }, [current?.company_id]); // eslint-disable-line react-hooks/exhaustive-deps
+      }
+      setModules(on);
+    })();
+  }, [current?.company_id, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const value: Ctx = {
     session,
@@ -89,6 +112,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     hasModule: (k) => modules.has(k),
     hasRole: (...r) => Boolean(current?.roles.some((x) => r.includes(x))),
     signOut: async () => { await supabase.auth.signOut(); },
+    mode,
+    licence,
+    refreshModules: () => setReloadKey((k) => k + 1),
   };
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

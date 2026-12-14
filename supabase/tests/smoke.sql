@@ -64,3 +64,20 @@ alter table audit.log disable trigger no_update;
 update audit.log set reason = 'tampered' where id = (select min(id) from audit.log where company_id = :'acme' and reason is not null);
 alter table audit.log enable trigger no_update;
 select broken_at is not null as tamper_detected from audit.verify_chain(:'acme');
+
+-- Licences (self-hosted): hosted mode refuses, self-hosted applies, modules follow the key
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000a',false);
+\set ON_ERROR_STOP 0
+select public.apply_licence(:'acme', 'FT1.x.y', '{"licence_id":"T0","deployment":"hosted","modules":["reports"],"valid_until":"2027-01-01"}');
+\set ON_ERROR_STOP 1
+reset role;
+update public.deployment set mode = 'self_hosted';
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000a',false);
+select public.apply_licence(:'acme', 'FT1.x.y', '{"licence_id":"T1","deployment":"self_hosted","modules":["reports","timesheets"],"valid_until":"2027-12-31"}');
+select ft.has_module(:'acme','equipment') as equipment_after_licence, ft.has_module(:'acme','timesheets') as timesheets_after_licence;
+select public.apply_licence(:'acme', 'FT1.x.y', '{"licence_id":"T2","deployment":"self_hosted","modules":["reports"],"valid_until":"2020-01-01"}');
+select ft.has_module(:'acme','reports') as reports_when_expired;
+select count(*) as equipment_still_readable from public.equipment;
+reset role;

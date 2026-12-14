@@ -5,3 +5,5 @@ dist/
 *.local
 supabase/.branches
 supabase/.temp
+*.pem
+licence-signing-key*

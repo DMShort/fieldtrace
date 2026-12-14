@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { supabase, supabaseConfigured } from '../lib/supabase';
+import { supabase, getConfig } from '../lib/supabase';
+import { forgetConnection } from '../lib/config';
 
 export default function SignIn() {
   const [email, setEmail] = useState('');
@@ -26,13 +27,15 @@ export default function SignIn() {
       <form onSubmit={submit} className="card">
         <div className="brand big"><span className="mark">◆</span> Fieldtrace</div>
         <p className="muted">Inspection reporting with full traceability.</p>
-        {!supabaseConfigured && <p className="warn">Not connected: set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.</p>}
         <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required /></label>
         <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>
         <button disabled={busy}>Sign in</button>
         <button type="button" className="ghost" onClick={magicLink}>Email me a sign-in link</button>
         {msg && <p className="msg">{msg}</p>}
         <p className="muted small">Accounts are set up by your company administrator.</p>
+        {getConfig().mode !== 'hosted' && (
+          <button type="button" className="ghost small" onClick={() => { forgetConnection(); location.reload(); }}>Use a different database</button>
+        )}
       </form>
     </div>
   );
