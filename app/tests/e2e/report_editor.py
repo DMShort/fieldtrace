@@ -2,6 +2,7 @@ import asyncio
 from playwright.async_api import async_playwright
 import os
 B=os.environ.get('FT_URL','http://127.0.0.1:54321')
+SHOTS=os.environ.get('FT_SHOTS','/tmp')
 async def login(pg, email):
     await pg.goto(B); await pg.wait_for_selector('input[type=email]')
     await pg.fill('input[type=email]',email); await pg.fill('input[type=password]','fieldtrace')
@@ -62,7 +63,7 @@ async def main():
         summ = await pg.inner_text('.summary')
         check('summary min 10.31 / max 12.04? (P5 removed → max 11.92)', '10.31' in summ and '11.92' in summ)
         check('sign panel ready (no problems)', await pg.locator('text=Ready to sign').count() == 1)
-        await pg.screenshot(path='os.environ.get('FT_SHOTS','/tmp')+'/m2-editor.png', full_page=True)
+        await pg.screenshot(path=f'{SHOTS}/m2-editor.png', full_page=True)
         # reload persists
         await pg.reload(); await pg.wait_for_selector('text=Report details'); await pg.wait_for_timeout(800)
         check('values persisted after reload', await pg.input_value('label:has-text("Material") >> input') == 'Carbon steel A516-70' and await pg.locator('input[data-col="loc"]').count() == 7)
@@ -70,10 +71,11 @@ async def main():
         m=await br.new_page(viewport={'width':390,'height':844}); await login(m,'casey@demo.fieldtrace')
         await m.goto(pg.url); await m.wait_for_selector('text=Thickness readings'); await m.wait_for_timeout(600)
         check('mobile: no sideways scroll', await m.evaluate('document.documentElement.scrollWidth') <= 390)
-        await m.locator('text=Thickness readings').scroll_into_view_if_needed(); await m.screenshot(path='os.environ.get('FT_SHOTS','/tmp')+'/m2-mobile.png')
+        await m.locator('text=Thickness readings').scroll_into_view_if_needed(); await m.screenshot(path=f'{SHOTS}/m2-mobile.png')
         print('URL', pg.url)
         check('no page errors', not errs)
         for r in results: print(*r)
         print(sum(1 for r in results if r[0]=='PASS'),'passed,',sum(1 for r in results if r[0]=='FAIL'),'failed', errs)
+        if any(r[0]=='FAIL' for r in results): raise SystemExit(1)
         await br.close()
 asyncio.run(main())
