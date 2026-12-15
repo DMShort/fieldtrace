@@ -81,4 +81,17 @@ begin
     values (co, c2, s3, 'Crane beam fabrication — MT', 'MT of fillet welds, AS/NZS 1554.1', 'scheduled', current_date + 4, t3);
   insert into public.jobs (company_id, client_id, site_id, title, status, planned_start, lead_member_id)
     values (co, c3, s4, 'Economiser tube thickness survey', 'reporting', current_date - 9, mgr);
+
+  -- Technique library
+  insert into public.technique_library (company_id, name, method_code, template, standard, procedure, acceptance, extent) values
+    (co, 'UT thickness survey — pressure equipment', 'UT', 'ut_thickness', 'AS 3788', 'CN-UT-002 Rev 3', 'Client minimum allowable thickness', 'As per grid / TML list'),
+    (co, 'MT — structural welds, AS/NZS 1554.1 SP', 'MT', 'mt_results', 'AS/NZS 1554.1', 'CN-MT-001 Rev 5', 'AS/NZS 1554.1 Table 7.4 (SP)', '100% of welds listed'),
+    (co, 'MT — pressure welds, AS 4037', 'MT', 'mt_results', 'AS 4037', 'CN-MT-001 Rev 5', 'AS 4037 Table 9.1', '100%'),
+    (co, 'PT — stainless / non-magnetic welds', 'PT', 'pt_results', 'AS 2062', 'CN-PT-001 Rev 2', 'AS 4037 Table 9.1', '100% of welds listed'),
+    (co, 'VT — weld visual, AS/NZS 1554.1', 'VT', 'vt_results', 'AS/NZS 1554.1', 'CN-VT-001 Rev 1', 'AS/NZS 1554.1 Table 6.2', '100%');
+
+  -- Job pack for the digester job
+  insert into public.job_pack_items (company_id, job_id, seq, method_code, template, scope, standard, procedure, acceptance, extent) values
+    (co, j1, 0, 'UT', 'ut_thickness', 'Digester 3 shell — course 2 grid', 'AS 3788', 'CN-UT-002 Rev 3', 'Min allowable 10.5 mm', '24-point grid'),
+    (co, j1, 0, 'UT', 'ut_thickness', 'Nozzles N1–N4 — 4 points each', 'AS 3788', 'CN-UT-002 Rev 3', 'Min allowable 10.5 mm', '16 points');
 end $$;
