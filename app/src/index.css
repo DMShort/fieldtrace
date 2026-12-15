@@ -216,3 +216,10 @@ tr.detail > td { background: var(--panel2); }
   .ts-entries td:nth-child(3) { grid-column: 1 / -1; grid-row: 2; }
   .ts-entries td:nth-child(5):empty { display: none; }
 }
+
+.rev-note { border-left: 4px solid var(--accent); padding: 6px 10px; background: var(--panel2); margin: 6px 0 10px; }
+.edit-log summary { display: flex; gap: 10px; align-items: baseline; cursor: pointer; list-style: none; }
+.edit-log summary h3 { margin: 0; display: inline; }
+.edit-log summary::before { content: '▸'; color: var(--muted); } .edit-log[open] summary::before { content: '▾'; }
+.log-phase h4 { margin: 12px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); }
+.log-line { padding: 6px 0; border-bottom: 1px solid var(--line); } .log-line > ul { margin: 2px 0 0 0; }

@@ -20,6 +20,8 @@ export interface Worksheet {
   id: string; company_id: string; job_id: string; pack_item_id: string; template: string; method_code: string;
   content: Record<string, unknown>; status: WorksheetStatus; technician_id: string | null; completed_at: string | null;
   locked_at: string | null; voided_at: string | null; updated_at: string;
+  revision: number; revision_reason: string | null; revised_at: string | null;
+  reviser?: { full_name: string } | null;
   job?: { job_number: string; title: string; client?: { name: string } | null; site?: { name: string } | null } | null;
   item?: { scope: string; seq: number } | null;
   technician?: { full_name: string } | null;
@@ -42,8 +44,10 @@ export interface Report {
   id: string; company_id: string; job_id: string; report_number: string; title: string; status: ReportStatus; revision: number;
   content: Record<string, unknown>; prepared_by: string | null; submitted_at: string | null; reviewer_id: string | null; reviewed_at: string | null;
   review_comment: string | null; issued_at: string | null; locked_at: string | null; voided_at: string | null; updated_at: string;
+  assigned_reviewer_id: string | null; revision_reason: string | null; revised_at: string | null;
   job?: { job_number: string; title: string; client?: { name: string } | null; site?: { name: string } | null } | null;
   preparer?: { full_name: string } | null; reviewer?: { full_name: string } | null;
+  assigned?: { full_name: string } | null; reviser?: { full_name: string } | null;
 }
 
 export interface Issue {
@@ -61,6 +65,7 @@ export interface SnapshotSection {
 
 export interface Snapshot {
   report_number: string; revision: number; title: string; issued_at: string; content: Record<string, unknown>;
+  supersedes?: { revision: number; issued_at: string; reason: string | null; revised_by: string | null; revised_at: string | null } | null;
   company: { name: string; abn: string | null; address: string | null; phone: string | null; email: string | null };
   client: { name: string; address: string | null };
   site: { name: string; address: string | null } | null;

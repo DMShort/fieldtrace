@@ -49,8 +49,8 @@ async def main():
         await use(casey, 'Equipment', 'TG5-40912')
         await casey.click('text=Paste from spreadsheet'); await casey.fill('.modal textarea', 'W1\t9.92\nW2\t9.85\nW3\t8.71\nW4\t9.60')
         await casey.click('.modal-foot >> button:has-text("Add")'); await casey.wait_for_timeout(800)
-        await casey.click('button:has-text("Complete results")'); await casey.wait_for_timeout(900)
-        check('UT results completed', await casey.locator('text=/Completed by Casey/').count() == 1, await casey.inner_text('.workflow'))
+        await casey.click('button:has-text("Submit for reporting")'); await casey.wait_for_timeout(900)
+        check('UT results completed', await casey.locator('text=/Submitted for reporting by Casey/').count() == 1, await casey.inner_text('.workflow'))
 
         await open_job(casey)
         await casey.locator('.pack-item:has-text("Bracket B3") >> text=Start results').click(); await casey.wait_for_selector('text=Details and test conditions'); await casey.wait_for_timeout(400)
@@ -62,9 +62,9 @@ async def main():
         await casey.fill('[data-col="item"][data-row="0"]', 'B3 heel'); await casey.locator('[data-col="item"][data-row="0"]').blur(); await casey.wait_for_timeout(250)
         await casey.select_option('[data-col="indication"][data-row="0"]', 'None'); await casey.wait_for_timeout(250)
         await casey.select_option('[data-col="result"][data-row="0"]', 'Accept'); await casey.wait_for_timeout(600)
-        await casey.click('button:has-text("Complete results")'); await casey.wait_for_timeout(900)
+        await casey.click('button:has-text("Submit for reporting")'); await casey.wait_for_timeout(900)
         b3_url = casey.url
-        check('B3 PT results completed', await casey.locator('text=/Completed by Casey/').count() == 1, await casey.inner_text('.workflow'))
+        check('B3 PT results completed', await casey.locator('text=/Submitted for reporting by Casey/').count() == 1, await casey.inner_text('.workflow'))
 
         # New combined report ---------------------------------------------------------------------------
         await open_job(casey)
@@ -89,9 +89,9 @@ async def main():
         await sam.click('text=Return to draft…'); await sam.fill('.modal input', 'B3: add the weld location so the client can find it')
         await sam.click('.modal-foot >> button:has-text("Return")'); await sam.wait_for_timeout(800)
         await casey.goto(b3_url); await casey.wait_for_selector('.workflow'); await casey.wait_for_timeout(400)
-        await casey.click('text=Reopen…'); await casey.fill('.modal input', 'Add weld location requested by reviewer'); await casey.click('.modal-foot >> text=Reopen'); await casey.wait_for_timeout(800)
+        await casey.click('text=Edit — new raw data revision…'); await casey.fill('.modal input', 'Add weld location requested by reviewer'); await casey.click('.modal-foot >> text=Open revision'); await casey.wait_for_timeout(800)
         await casey.fill('[data-col="location"][data-row="0"]', 'North bracket, heel 0–150 mm'); await casey.locator('[data-col="location"][data-row="0"]').blur(); await casey.wait_for_timeout(500)
-        await casey.click('button:has-text("Complete results")'); await casey.wait_for_timeout(900)
+        await casey.click('button:has-text("Submit for reporting")'); await casey.wait_for_timeout(900)
         await casey.goto(url); await casey.wait_for_selector('.workflow'); await casey.wait_for_timeout(500)
         check('technician sees why it was returned', await casey.locator('text=/Returned by reviewer: B3/').count() == 1)
         await casey.click('button:has-text("Submit for review")'); await casey.wait_for_timeout(900)
@@ -125,15 +125,15 @@ async def main():
 
         # Revision -----------------------------------------------------------------------------------------
         await sam.goto(url); await sam.wait_for_selector('.workflow'); await sam.wait_for_timeout(400)
-        await sam.click('text=Open a revision…'); await sam.fill('.modal input', 'W2 repaired and re-tested'); await sam.click('.modal-foot >> text=Open revision'); await sam.wait_for_timeout(800)
+        await sam.click('text=Edit — new revision…'); await sam.fill('.modal input', 'W2 repaired and re-tested'); await sam.click('.modal-foot >> text=Open revision'); await sam.wait_for_timeout(800)
         await casey.goto(url); await casey.wait_for_selector('.workflow'); await casey.wait_for_timeout(400)
         await casey.click('.card:has(h3:text-is("Results in this report")) >> a:has-text("CB-1 fillet welds")'); await casey.wait_for_selector('.workflow'); await casey.wait_for_timeout(400)
-        await casey.click('text=Reopen…'); await casey.fill('.modal input', 'Add W2 re-test after repair'); await casey.click('.modal-foot >> text=Reopen'); await casey.wait_for_timeout(800)
+        await casey.click('text=Edit — new raw data revision…'); await casey.fill('.modal input', 'Add W2 re-test after repair'); await casey.click('.modal-foot >> text=Open revision'); await casey.wait_for_timeout(800)
         await casey.click('text=+ 1 row'); await casey.wait_for_timeout(500)
         await casey.fill('[data-col="item"][data-row="2"]', 'W2 (after repair)'); await casey.locator('[data-col="item"][data-row="2"]').blur(); await casey.wait_for_timeout(250)
         await casey.select_option('[data-col="indication"][data-row="2"]', 'None'); await casey.wait_for_timeout(250)
         await casey.select_option('[data-col="result"][data-row="2"]', 'Accept'); await casey.wait_for_timeout(600)
-        await casey.click('button:has-text("Complete results")'); await casey.wait_for_timeout(900)
+        await casey.click('button:has-text("Submit for reporting")'); await casey.wait_for_timeout(900)
         await casey.goto(url); await casey.wait_for_selector('.workflow'); await casey.click('button:has-text("Submit for review")'); await casey.wait_for_timeout(900)
         await sam.goto(url); await sam.wait_for_selector('.workflow'); await sam.click('button:has-text("Approve")'); await sam.click('.modal-foot >> button:has-text("Approve")'); await sam.wait_for_timeout(800)
         await alex.goto(url); await alex.wait_for_selector('.workflow'); await alex.click('text=Issue to client…'); await alex.fill('.modal input', 'Harbour Fab QA')

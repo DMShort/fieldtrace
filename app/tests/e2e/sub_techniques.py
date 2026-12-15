@@ -66,8 +66,8 @@ async def main():
         check('a leak counts as a reject', await casey.locator('tr.lowrow').count() == 1)
         check('VACBOX ready to complete', await casey.locator("text=Everything's recorded").count() == 1, await casey.inner_text('.workflow'))
         await casey.screenshot(path=f'{SHOTS}/vacbox.png', full_page=True)
-        await casey.click('button:has-text("Complete results")'); await casey.wait_for_timeout(800)
-        check('VACBOX completed', await casey.locator('text=/Completed by Casey/').count() == 1)
+        await casey.click('button:has-text("Submit for reporting")'); await casey.wait_for_timeout(800)
+        check('VACBOX completed', await casey.locator('text=/Submitted for reporting by Casey/').count() == 1)
 
         # Weld inspection fit-up: Casey isn't a weld inspector
         await casey.goto(job); await casey.wait_for_selector('.pack-item')

@@ -13,7 +13,7 @@ import { ITEM_TYPES, applyDetail, itemSummary, itemType, visibleFields, type Ite
 export default function WorksheetEditor() {
   const { id } = useParams();
   const ws = useLoad(() => supabase.from('worksheets')
-    .select('*, job:jobs(job_number, title, client:clients(name), site:sites(name)), item:job_pack_items(scope, seq), technician:company_members!technician_id(full_name)')
+    .select('*, job:jobs(job_number, title, client:clients(name), site:sites(name)), item:job_pack_items(scope, seq), technician:company_members!technician_id(full_name), reviser:company_members!revised_by(full_name)')
     .eq('id', id!).maybeSingle(), [id]);
   const rows = useLoad(() => supabase.from('worksheet_rows').select('id, seq, data, voided_at').eq('worksheet_id', id!).is('voided_at', null).order('seq'), [id]);
   const eq = useLoad(() => supabase.from('worksheet_equipment').select('*, equipment:equipment(category, make, model, serial_no, asset_no)').eq('worksheet_id', id!).is('voided_at', null).order('created_at'), [id]);
@@ -33,7 +33,7 @@ export default function WorksheetEditor() {
     <section className="report-editor">
       <p className="crumbs"><Link to="/jobs">Jobs</Link> › <Link to={`/jobs/${w.job_id}`}>{w.job?.job_number}</Link> ›</p>
       <PageHeader title={`${w.method_code} — ${w.item?.scope ?? ''}`}
-        sub={<>{t.name} · {w.job?.client?.name}{w.job?.site && ` · ${w.job.site.name}`} {w.status === 'completed' ? <Badge tone="ok">Completed</Badge> : <Badge>Draft</Badge>}</>} />
+        sub={<>{t.name} · {w.job?.client?.name}{w.job?.site && ` · ${w.job.site.name}`} {w.status === 'completed' ? <Badge tone="ok">Submitted for reporting</Badge> : <Badge>Draft</Badge>}{w.revision > 0 && <Badge tone="accent">Raw data Rev {w.revision}</Badge>}</>} />
       <Complete ws={w} tick={tick} onChange={() => { ws.reload(); changed(); }} />
       <Header ws={w} template={t} rules={(rules.data ?? []) as TemplateRule[]} locked={locked} onSaved={() => { ws.reload(); changed(); }} />
       <EquipmentPanel ws={w} rows={(eq.data ?? []) as WsEquipment[]} locked={locked} onChange={() => { eq.reload(); changed(); }} />
@@ -41,6 +41,7 @@ export default function WorksheetEditor() {
       {t.kind === 'thickness'
         ? <ThicknessGrid ws={w} rows={(rows.data ?? []) as Row[]} locked={locked} onChange={() => { rows.reload(); changed(); }} />
         : <ResultsGrid ws={w} template={t} rows={(rows.data ?? []) as Row[]} locked={locked} onChange={() => { rows.reload(); changed(); }} onWorksheetChange={() => { ws.reload(); rows.reload(); changed(); }} />}
+      <EditLog ws={w} template={t} tick={tick} />
     </section>
   );
 }
@@ -67,24 +68,27 @@ function Complete({ ws, tick, onChange }: { ws: Worksheet; tick: number; onChang
   const canReopen = ws.technician_id === current!.id || hasRole('admin', 'manager', 'reviewer');
   return (
     <div className={`card workflow ${ws.status === 'completed' ? 'wf-issued' : ''}`}>
+      {ws.revision > 0 && ws.status === 'draft' && (
+        <p className="rev-note">Raw data Rev {ws.revision} — reopened{ws.reviser && ` by ${ws.reviser.full_name}`} {fmtDateTime(ws.revised_at)}. Reason: <strong>{ws.revision_reason}</strong></p>
+      )}
       {ws.status === 'draft' ? (
         <>
           {problems === null ? <p className="muted">Checking…</p> : problems.length ? (
-            <><p><strong>Before you can complete these results:</strong></p><ul className="problems">{problems.map((p) => <li key={p}>{p}</li>)}</ul></>
-          ) : <p className="okline-text">✔ Everything's recorded. Completing locks these results under your name.</p>}
-          <button disabled={!problems || problems.length > 0} onClick={() => call('complete_worksheet', { p_ws: ws.id })}>Complete results</button>
+            <><p><strong>Before you can submit these results for reporting:</strong></p><ul className="problems">{problems.map((p) => <li key={p}>{p}</li>)}</ul></>
+          ) : <p className="okline-text">✔ Everything's recorded. Submitting locks these results under your name; any change after that becomes a new raw data revision.</p>}
+          <button disabled={!problems || problems.length > 0} onClick={() => call('complete_worksheet', { p_ws: ws.id })}>Submit for reporting</button>
         </>
       ) : (
         <>
-          <p>Completed by <strong>{ws.technician?.full_name}</strong> {fmtDateTime(ws.completed_at)} — locked.</p>
-          {canReopen && <button className="ghost" onClick={() => setReopen(true)}>Reopen…</button>}
+          <p>Submitted for reporting by <strong>{ws.technician?.full_name}</strong> {fmtDateTime(ws.completed_at)} — locked{ws.revision > 0 && ` (raw data Rev ${ws.revision})`}.</p>
+          {canReopen && <button className="ghost" onClick={() => setReopen(true)}>Edit — new raw data revision…</button>}
         </>
       )}
       <ErrorNote msg={err} />
       {reopen && (
-        <Modal title="Reopen results" onClose={() => setReopen(false)}
-          footer={<><button className="ghost" onClick={() => setReopen(false)}>Cancel</button><button disabled={!reason.trim()} onClick={() => call('reopen_worksheet', { p_ws: ws.id, p_reason: reason })}>Reopen</button></>}>
-          <p className="muted">The reason goes in the audit trail. If these results are in a report that's been submitted or issued, that report has to be returned or revised first.</p>
+        <Modal title={`Raw data revision ${ws.revision + 1}`} onClose={() => setReopen(false)}
+          footer={<><button className="ghost" onClick={() => setReopen(false)}>Cancel</button><button disabled={!reason.trim()} onClick={() => call('reopen_worksheet', { p_ws: ws.id, p_reason: reason })}>Open revision</button></>}>
+          <p className="muted">Reopens these results as raw data Rev {ws.revision + 1}. Every change from here is logged under Rev {ws.revision + 1} with your reason. If the results are in a report that's been submitted or issued, that report has to be returned or revised first.</p>
           <Field label="Reason"><input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Add re-test of W2 after repair" /></Field>
         </Modal>
       )}
@@ -502,5 +506,74 @@ function RowDefaults({ ws, types, rows, onChange }: { ws: Worksheet; types: Item
         </div>
       )}
     </div>
+  );
+}
+
+// Edit log -------------------------------------------------------------------------------------
+// Every change to these results — the sheet, its rows, equipment and consumables — from the
+// audit trail. Before submission there are no revisions; after it, each reopen is a raw data revision.
+
+interface LogEntry { id: number; at: string; user_name: string | null; table_name: string; action: string; changed_fields: string[] | null; old_row: Record<string, unknown> | null; new_row: Record<string, unknown>; reason: string | null; phase: string }
+
+const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+
+function diffKeys(a: Record<string, unknown> = {}, b: Record<string, unknown> = {}) {
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+}
+
+export function describe(e: LogEntry, label: (k: string) => string): string[] {
+  const n = e.new_row, o = e.old_row ?? {};
+  const ch = (from: Record<string, unknown>, to: Record<string, unknown>) => diffKeys(from, to).map((k) => `${label(k)}: ${show(from[k])} → ${show(to[k])}`);
+  if (e.table_name === 'worksheets') {
+    if (e.action === 'INSERT') return ['Results started'];
+    const out: string[] = [];
+    const f = e.changed_fields ?? [];
+    if (f.includes('revision')) out.push(`Reopened as raw data Rev ${show(n.revision)}`);
+    else if (f.includes('status') && n.status === 'completed') out.push('Submitted for reporting');
+    else if (f.includes('status') && n.status === 'draft') out.push('Reopened');
+    if (f.includes('content')) out.push(...ch((o.content ?? {}) as Record<string, unknown>, (n.content ?? {}) as Record<string, unknown>).filter((x) => !x.startsWith('Row defaults')));
+    if (e.action === 'VOID') out.push('Results removed');
+    return out.length ? out : [];
+  }
+  const what = e.table_name === 'worksheet_rows' ? `Row ${show(n.seq)}` : e.table_name === 'worksheet_equipment' ? 'Equipment' : 'Consumable';
+  const name = e.table_name === 'worksheet_rows' ? '' : ` ${show((n.snapshot as Record<string, unknown> | null)?.serial_no ?? (n.snapshot as Record<string, unknown> | null)?.product ?? n.description ?? n.batch_no ?? '')}`.replace(' —', '');
+  if (e.action === 'INSERT') {
+    if (e.table_name !== 'worksheet_rows') return [`${what} added${name}`];
+    const d = (n.data ?? {}) as Record<string, unknown>;
+    return [`${what} added: ${Object.entries(d).filter(([, v]) => v !== '' && v !== null).map(([k, v]) => `${label(k)} ${show(v)}`).join(', ') || 'blank'}`];
+  }
+  if (e.action === 'VOID') return [`${what} removed${name}`];
+  if (e.table_name === 'worksheet_rows') return ch((o.data ?? {}) as Record<string, unknown>, (n.data ?? {}) as Record<string, unknown>).map((x) => `${what} ${x}`);
+  return (e.changed_fields ?? []).includes('snapshot') ? [] : [`${what} changed${name}`];
+}
+
+function EditLog({ ws, template, tick }: { ws: Worksheet; template: WorksheetTemplate; tick: number }) {
+  const log = useLoad(() => supabase.rpc('worksheet_log', { p_ws: ws.id }), [ws.id, tick, ws.updated_at]);
+  const labels = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const f of template.fields) m.set(f.key, f.label);
+    for (const c of template.columns) m.set(c.key, c.label);
+    m.set('row_defaults', 'Row defaults'); m.set('value', 'Reading'); m.set('comment', 'Comment'); m.set('result', 'Result');
+    return m;
+  }, [template]);
+  const label = (k: string) => labels.get(k) ?? k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+  const entries = ((log.data ?? []) as LogEntry[]).map((e) => ({ e, lines: describe(e, label) })).filter((x) => x.lines.length);
+  const phases = [...new Set(entries.map((x) => x.e.phase))];
+  return (
+    <details className="card edit-log">
+      <summary><h3>Edit log</h3> <span className="muted small">{entries.length} change{entries.length === 1 ? '' : 's'}{ws.revision > 0 && ` · raw data Rev ${ws.revision}`}</span></summary>
+      {phases.map((p) => (
+        <div key={p} className="log-phase">
+          <h4>{p === 'Before submission' ? 'Before submission for reporting' : `Raw data ${p}`}</h4>
+          <ul className="plain">{entries.filter((x) => x.e.phase === p).map(({ e, lines }) => (
+            <li key={e.id} className="log-line">
+              <span className="muted small nowrap">{fmtDateTime(e.at)}</span> <strong>{e.user_name ?? 'System'}</strong>
+              <ul className="plain">{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+              {e.reason && !/^(Results completed by technician)$/.test(e.reason) && <div className="muted small">Reason: {e.reason}</div>}
+            </li>))}</ul>
+        </div>
+      ))}
+      {entries.length === 0 && <p className="muted">No changes yet.</p>}
+    </details>
   );
 }

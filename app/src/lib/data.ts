@@ -41,6 +41,7 @@ export function friendlyError(msg: string | null | undefined) {
 export interface Member {
   id: string; company_id: string; user_id: string | null; invite_email: string; full_name: string;
   roles: string[]; is_technician: boolean; employee_no: string | null; phone: string | null; active: boolean;
+  can_write_reports?: boolean; can_review_reports?: boolean; can_issue_reports?: boolean;
 }
 export interface Client { id: string; name: string; abn: string | null; billing_email: string | null; address: string | null; requires_voc: boolean; notes: string | null; voided_at: string | null; }
 export interface Site { id: string; client_id: string; name: string; address: string | null; requires_voc: boolean | null; voided_at: string | null; }

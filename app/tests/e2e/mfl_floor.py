@@ -58,7 +58,7 @@ async def main():
         check('repair row highlighted and counted', await casey.locator('tr.lowrow').count() == 1 and '1 reject / repair' in await casey.inner_text('.summary'))
         check('ready to complete', await casey.locator("text=Everything's recorded").count() == 1, await casey.inner_text('.workflow'))
         await casey.screenshot(path=f'{SHOTS}/mfl-worksheet.png', full_page=True)
-        await casey.click('button:has-text("Complete results")'); await casey.wait_for_timeout(900)
+        await casey.click('button:has-text("Submit for reporting")'); await casey.wait_for_timeout(900)
 
         await sam.goto(job); await sam.wait_for_selector('.pack-item'); await sam.click('text=+ New report'); await sam.wait_for_selector('.modal input[type=checkbox]')
         await sam.fill('.modal input >> nth=0', 'TK-104 floor — MFL inspection report'); await sam.click('.modal-foot >> text=Create report'); await sam.wait_for_selector('text=Results in this report'); await sam.wait_for_timeout(500)

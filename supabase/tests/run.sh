@@ -37,3 +37,8 @@ echo "── timesheets"
 fresh ft_test_timesheets
 psql "$BASE/ft_test_timesheets" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql
 psql "$BASE/ft_test_timesheets" -X -q -f supabase/tests/timesheets.sql 2>&1 | grep -v '^$'
+
+echo "── permissions"
+fresh ft_test_permissions
+psql "$BASE/ft_test_permissions" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql
+psql "$BASE/ft_test_permissions" -X -q -f supabase/tests/permissions.sql 2>&1 | grep -v '^$'

@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { useLoad, friendlyError, ROLE_LABELS, type Member } from '../lib/data';
 import { Badge, Empty, ErrorNote, Field, Modal, PageHeader, RoleChips } from '../components/ui';
+import { ReviewLevelSetting } from './ReportPermissions';
 
 export interface Auth {
   member_id: string; full_name: string; method_code: string; level: number;
@@ -36,7 +37,7 @@ export default function People() {
     <section>
       <PageHeader title="Technicians & staff"
         sub="What each person can sign for updates itself the day a certificate, VoC or eye test expires."
-        actions={hasRole('admin', 'manager') && <button onClick={() => setAdding(true)}>Add person</button>} />
+        actions={hasRole('admin', 'manager') && <><ReviewLevelSetting /><button onClick={() => setAdding(true)}>Add person</button></>} />
       <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Show inactive</label>
       <ErrorNote msg={members.error} />
       {!members.loading && list.length === 0 && <Empty>No people yet. Add your technicians to get started.</Empty>}

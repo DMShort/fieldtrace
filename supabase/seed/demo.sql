@@ -142,4 +142,9 @@ begin
   insert into public.job_pack_items (company_id, job_id, seq, method_code, template, scope, standard, procedure, acceptance, extent) values
     (co, j1, 0, 'UT', 'ut_thickness', 'Digester 3 shell — course 2 grid', 'AS 3788', 'CN-UT-002 Rev 3', 'Min allowable 10.5 mm', '24-point grid'),
     (co, j1, 0, 'UT', 'ut_thickness', 'Nozzles N1–N4 — 4 points each', 'AS 3788', 'CN-UT-002 Rev 3', 'Min allowable 10.5 mm', '16 points');
+
+  -- Sam reviews reports for the methods he's senior in
+  insert into public.review_authorisations (company_id, member_id, method_code, reason)
+  select co, mgr, m, 'Demo: senior technician, approved reviewer'
+    from unnest(array['UT','MT','PT','VT','ET','MFL','PAUT','TOFD','VBOX','WI']) m;
 end $$;

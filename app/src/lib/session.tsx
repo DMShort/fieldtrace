@@ -11,7 +11,8 @@ export interface Membership {
   company_id: string;
   full_name: string;
   roles: Role[];
-  company: { id: string; name: string; setup_completed_at: string | null; is_demo: boolean };
+  can_write_reports: boolean; can_review_reports: boolean; can_issue_reports: boolean;
+  company: { id: string; name: string; setup_completed_at: string | null; is_demo: boolean; review_min_level: number };
 }
 
 interface Ctx {
@@ -27,6 +28,7 @@ interface Ctx {
   mode: DeploymentMode;
   licence: { payload: LicencePayload; expired: boolean } | null;
   refreshModules: () => void;
+  refreshMe: () => Promise<void>;
 }
 
 const SessionContext = createContext<Ctx | null>(null);
@@ -56,17 +58,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     (async () => {
       setLoading(true);
       await supabase.rpc('claim_invites');
-      const { data } = await supabase
-        .from('company_members')
-        .select('id, company_id, full_name, roles, company:companies(id, name, setup_completed_at, is_demo)')
-        .eq('user_id', session.user.id)
-        .eq('active', true);
-      const list = (data ?? []) as unknown as Membership[];
+      const list = await loadMemberships(session.user.id);
       setMemberships(list);
       if (!list.find((m) => m.company_id === currentId)) setCurrentId(list[0]?.company_id ?? null);
       setLoading(false);
     })();
   }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function loadMemberships(uid: string) {
+    const { data } = await supabase.from('company_members')
+      .select('id, company_id, full_name, roles, can_write_reports, can_review_reports, can_issue_reports, company:companies(id, name, setup_completed_at, is_demo, review_min_level)')
+      .eq('user_id', uid).eq('active', true);
+    return (data ?? []) as unknown as Membership[];
+  }
 
   const current = memberships.find((m) => m.company_id === currentId) ?? null;
 
@@ -115,6 +119,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     mode,
     licence,
     refreshModules: () => setReloadKey((k) => k + 1),
+    refreshMe: async () => { if (session) setMemberships(await loadMemberships(session.user.id)); },
   };
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

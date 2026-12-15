@@ -54,6 +54,13 @@ export function ReportPaper({ s }: { s: Snapshot }) {
       </header>
 
       <h1 className="p-title">{s.title}</h1>
+      {s.supersedes && (
+        <div className="p-supersedes">
+          <strong>This revision ({s.revision}) supersedes revision {s.supersedes.revision}</strong>, issued {fmtDate(s.supersedes.issued_at)}, which should no longer be relied on.
+          {s.supersedes.reason && <> Reason for revision: {s.supersedes.reason}</>}
+          {s.supersedes.revised_by && <span className="p-small"> — revised by {s.supersedes.revised_by}{s.supersedes.revised_at && `, ${fmtDate(s.supersedes.revised_at)}`}</span>}
+        </div>
+      )}
       <section className="p-grid">
         <table className="p-kv"><tbody>
           <tr><th>Client</th><td>{s.client.name}</td></tr>

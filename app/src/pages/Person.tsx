@@ -6,6 +6,7 @@ import { useLoad, friendlyError, voidRecord, ROLE_LABELS, type Member, type Clie
 import { addMonths, fmtDate, today } from '../lib/format';
 import { Badge, Empty, ErrorNote, ExpiryBadge, Field, Modal, PageHeader, RoleChips, Tabs, VoidButton } from '../components/ui';
 import { AuthChip, type Auth } from './People';
+import ReportPermissions from './ReportPermissions';
 
 type Tab = 'quals' | 'vocs' | 'eyes' | 'holds';
 
@@ -61,6 +62,8 @@ export default function Person() {
             {canEdit && <> · <VoidButton what="suspension" label="Lift" onVoid={(r) => doVoid('authorisation_overrides')(h.id, r)} /></>}</p>
         ))}
       </div>
+
+      <ReportPermissions m={m} auths={a} onChange={reloadAll} />
 
       <div className="tabbar">
         <Tabs<Tab> value={tab} onChange={setTab} tabs={[

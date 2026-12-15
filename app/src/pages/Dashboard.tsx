@@ -8,6 +8,7 @@ import { StatusBadge } from './Clients';
 
 import { CHANGE_LABEL, type ChangeType } from '../reports/types';
 interface PackChange { id: string; job_id: string; job_number: string; method_code: string; scope: string; change_type: ChangeType; change_reason: string; changed_at: string; changed_by_name: string | null; related_method: string | null }
+interface Queued { report_id: string; report_number: string; title: string; job_number: string; submitted_at: string; prepared_by: string | null; assigned: boolean }
 interface Expiring { company_id: string; member_id: string; kind: string; label: string; expires_on: string }
 
 export default function Dashboard() {
@@ -22,6 +23,7 @@ export default function Dashboard() {
     ? supabase.from('equipment_status_now').select('id, category, serial_no, asset_no, cal_due_on, cal_status, usable').eq('company_id', cid).is('voided_at', null).neq('cal_status', 'current')
     : Promise.resolve({ data: [], error: null }), [cid, hasModule('equipment')]);
 
+  const queue = useLoad(() => current!.can_review_reports ? supabase.rpc('review_queue', { p_company: cid }) : Promise.resolve({ data: [], error: null }), [cid, current!.can_review_reports]);
   const changes = useLoad(() => supabase.from('pack_changes_to_review').select('*').eq('company_id', cid).order('changed_at', { ascending: false }), [cid]);
   const names = new Map(((people.data ?? []) as { id: string; full_name: string; active: boolean }[]).map((p) => [p.id, p]));
   const latest = new Map<string, Expiring>();
@@ -45,6 +47,17 @@ export default function Dashboard() {
         <Link to="/jobs" className="stat card"><b>{byStatus('reporting').length + byStatus('review').length}</b><span>Reporting / review</span></Link>
         <Link to="/people" className="stat card"><b className={exp.some((e) => daysUntil(e.expires_on)! < 0) ? 'bad' : exp.length ? 'amber' : ''}>{exp.length}</b><span>Expired or due in 60 days</span></Link>
       </div>
+
+      {((queue.data ?? []) as Queued[]).length > 0 && (
+        <div className="card attention review-queue">
+          <h3>Reports waiting for your review <Badge tone="amber">{(queue.data as Queued[]).length}</Badge></h3>
+          <ul className="plain">{((queue.data ?? []) as Queued[]).map((q) => (
+            <li key={q.report_id} className="line">
+              <span><Link to={`/reports/${q.report_id}`}><strong>{q.report_number}</strong></Link> {q.title}
+                <div className="muted small">{q.prepared_by && `From ${q.prepared_by} · `}submitted {fmtDate(q.submitted_at)}{q.assigned ? ' · assigned to you' : ' · any authorised reviewer'}</div></span>
+            </li>))}</ul>
+        </div>
+      )}
 
       {((changes.data ?? []) as PackChange[]).length > 0 && (
         <div className="card attention">

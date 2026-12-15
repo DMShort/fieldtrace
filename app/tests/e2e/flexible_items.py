@@ -91,7 +91,7 @@ async def main():
         check('defaults survive later header edits', 'Welder W12' in await casey.inner_text('.defaults'), await casey.inner_text('.defaults'))
         await casey.screenshot(path=f'{SHOTS}/flexible-items.png', full_page=True)
         check('ready to complete', await casey.locator("text=Everything's recorded").count() == 1, await casey.inner_text('.workflow'))
-        await casey.click('button:has-text("Complete results")'); await casey.wait_for_timeout(900)
+        await casey.click('button:has-text("Submit for reporting")'); await casey.wait_for_timeout(900)
         check('defaults panel hidden once locked', await casey.locator('.defaults').count() == 0)
 
         # Report → issue → client copy
