@@ -18,7 +18,9 @@ export default function WorksheetEditor() {
   const eq = useLoad(() => supabase.from('worksheet_equipment').select('*, equipment:equipment(category, make, model, serial_no, asset_no)').eq('worksheet_id', id!).is('voided_at', null).order('created_at'), [id]);
   const cons = useLoad(() => supabase.from('worksheet_consumables').select('*, consumable:consumables(product, manufacturer, batch_no, expires_on)').eq('worksheet_id', id!).is('voided_at', null).order('created_at'), [id]);
   const w = ws.data as Worksheet | null;
-  const rules = useLoad(() => w ? supabase.from('template_rules').select('*').eq('template', w.template).is('voided_at', null) : Promise.resolve({ data: [], error: null }), [w?.template]);
+  // The company's limits (its own rules where set, otherwise the defaults).
+  const allRules = useLoad(() => w ? supabase.rpc('effective_rules', { p_company: w.company_id }) : Promise.resolve({ data: [], error: null }), [w?.company_id]);
+  const rules = { data: ((allRules.data ?? []) as TemplateRule[]).filter((r) => r.template === w?.template) };
   const [tick, setTick] = useState(0);
   if (ws.loading && !w) return <p className="muted">Loading…</p>;
   if (!w) return <Empty>Worksheet not found. <Link to="/jobs">Back to jobs</Link></Empty>;

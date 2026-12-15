@@ -165,3 +165,4 @@ input.badinput { border-color: var(--bad); outline-color: var(--bad); }
 .tbl.grid select { padding: 9px; font-size: 15px; }
 .seg { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 6px; }
 @media (max-width: 760px) { .pack-item { flex-direction: column; } .pack-side { align-items: flex-start; flex-direction: row; flex-wrap: wrap; } .inline-add.cons { flex-wrap: wrap; } }
+.tbl.limits td { vertical-align: middle; } .dimrow td { opacity: .65; }
