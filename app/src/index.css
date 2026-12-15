@@ -239,3 +239,15 @@ tr.detail > td { background: var(--panel2); }
 .record-files { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .file-chip { display: inline-flex; gap: 4px; align-items: center; font-size: 13px; }
 @media (max-width: 760px) { .photo-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; } }
+
+/* Quotes & invoices */
+.lines-tbl input, .lines-tbl select { width: 100%; padding: 6px 8px; font-size: 14px; }
+.lines-tbl input.n { text-align: right; max-width: 110px; }
+.lines-tbl td:first-child { min-width: 280px; }
+.lines-tbl tfoot td { border: 0; padding: 4px 8px; } .lines-tbl tfoot .grand td { border-top: 2px solid var(--line); }
+.lines-tbl tr.needs-price td { background: rgba(232, 195, 106, .08); }
+.pack-pick { display: grid; gap: 4px; margin-top: 4px; } .pack-pick select, .pack-pick input { font-size: 12px; padding: 4px 6px; }
+.grid-side { display: grid; grid-template-columns: 260px 1fr; gap: 14px; align-items: start; }
+.grid-side li.on { background: var(--panel2); border-radius: 8px; }
+.rate-add { flex-wrap: wrap; } .rate-add input[aria-label=Description] { flex: 1; min-width: 200px; } .rate-add input[aria-label=Rate] { width: 100px; }
+@media (max-width: 760px) { .grid-side { grid-template-columns: 1fr; } .lines-tbl td:first-child { min-width: 200px; } }

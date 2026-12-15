@@ -20,6 +20,10 @@ import Equipment, { EquipmentDetail } from './pages/Equipment';
 import ClientReport from './reports/ClientReport';
 import Timesheets from './timesheets/Timesheets';
 import SetPassword from './pages/SetPassword';
+import Commercial from './commercial/Commercial';
+import QuotePage from './commercial/QuotePage';
+import InvoicePage from './commercial/InvoicePage';
+import CommercialPrint from './commercial/Paper';
 
 function Routed() {
   const { session, loading, current, hasRole } = useSession();
@@ -33,6 +37,8 @@ function Routed() {
   return (
     <Routes>
       <Route path="reports/:id/issued/:issueId" element={<ClientReport />} />
+      <Route path=":kind/:id/sent/:issueId" element={<CommercialPrint />} />
+      <Route path=":kind/:id/print" element={<CommercialPrint />} />
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
         <Route path="jobs" element={<Jobs />} />
@@ -46,7 +52,9 @@ function Routed() {
         <Route path="worksheets/:id" element={<WorksheetEditor />} />
         <Route path="raw-data" element={<ModuleGate module="raw_data" title="Raw data"><Placeholder title="Raw data" /></ModuleGate>} />
         <Route path="timesheets" element={<ModuleGate module="timesheets" title="Timesheets"><Timesheets /></ModuleGate>} />
-        <Route path="commercial" element={<ModuleGate module="commercial" title="Quotes & invoices"><Placeholder title="Quotes & invoices" /></ModuleGate>} />
+        <Route path="commercial" element={<ModuleGate module="commercial" title="Quotes & invoices"><Commercial /></ModuleGate>} />
+        <Route path="quotes/:id" element={<ModuleGate module="commercial" title="Quotes & invoices"><QuotePage /></ModuleGate>} />
+        <Route path="invoices/:id" element={<ModuleGate module="commercial" title="Quotes & invoices"><InvoicePage /></ModuleGate>} />
         <Route path="equipment" element={<ModuleGate module="equipment" title="Equipment"><Equipment /></ModuleGate>} />
         <Route path="equipment/:id" element={<ModuleGate module="equipment" title="Equipment"><EquipmentDetail /></ModuleGate>} />
         {admin && <Route path="setup" element={<Setup />} />}

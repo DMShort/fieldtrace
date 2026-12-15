@@ -1,4 +1,5 @@
 import JobTime from '../timesheets/JobTime';
+import { JobCommercial } from '../commercial/InvoicePage';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -185,6 +186,7 @@ export function JobDetail() {
           <li key={x.id} className="line"><Link to={`/reports/${x.id}`}><span className="jobno">{x.report_number}</span> {x.title}</Link><ReportStatusBadge s={x.status} rev={x.revision} /></li>))}</ul>
       </div>
 
+      <JobCommercial jobId={j.id} />
       <JobTime jobId={j.id} />
 
       <div className="card">

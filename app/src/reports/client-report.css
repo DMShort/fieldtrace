@@ -52,3 +52,8 @@
 .p-photo { margin: 0; break-inside: avoid; page-break-inside: avoid; }
 .p-photo .thumb { width: 100%; max-height: 82mm; object-fit: contain; border: 1px solid #bbb; background: #fafafa; display: block; }
 .p-photo figcaption { font-size: 9pt; margin-top: 2px; }
+
+.paper.commercial .p-table.money td.n, .paper.commercial .p-table.money th.n { text-align: right; white-space: nowrap; }
+.paper.commercial tfoot td { border: 0; } .paper.commercial .p-total td { font-weight: 700; border-top: 2px solid #222; }
+.p-watermark { position: absolute; top: 40%; left: 0; right: 0; text-align: center; font-size: 48pt; color: rgba(200, 0, 0, .12); transform: rotate(-20deg); pointer-events: none; }
+.paper.is-draft { position: relative; }
