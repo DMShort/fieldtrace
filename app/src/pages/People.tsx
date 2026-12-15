@@ -5,6 +5,7 @@ import { useSession } from '../lib/session';
 import { useLoad, friendlyError, ROLE_LABELS, type Member } from '../lib/data';
 import { Badge, Empty, ErrorNote, Field, Modal, PageHeader, RoleChips } from '../components/ui';
 import { ReviewLevelSetting } from './ReportPermissions';
+import { inviteMessage, sendInvite } from '../lib/invite';
 
 export interface Auth {
   member_id: string; full_name: string; method_code: string; level: number;
@@ -27,6 +28,7 @@ export default function People() {
   const members = useLoad(() => supabase.from('company_members').select('*').eq('company_id', cid).order('full_name'), [cid]);
   const auths = useLoad(() => supabase.from('technician_authorisations').select('*').eq('company_id', cid), [cid]);
   const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState<{ msg: string; link?: string } | null>(null);
   const [showInactive, setShowInactive] = useState(false);
 
   const byMember = new Map<string, Auth[]>();
@@ -55,24 +57,30 @@ export default function People() {
           </Link>
         ))}
       </div>
-      {adding && <AddPerson companyId={cid} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); members.reload(); }} />}
+      {notice && <p className="okline invite-notice">{notice.msg}{notice.link && <> <a href={notice.link} className="small">Local test: open the invite link</a></>}</p>}
+      {adding && <AddPerson companyId={cid} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); members.reload(); }} onInvited={(msg, link) => setNotice({ msg, link })} />}
     </section>
   );
 }
 
-export function AddPerson({ companyId, onClose, onSaved }: { companyId: string; onClose: () => void; onSaved: () => void }) {
+export function AddPerson({ companyId, onClose, onSaved, onInvited }: { companyId: string; onClose: () => void; onSaved: () => void; onInvited?: (msg: string, devLink?: string) => void }) {
   const [f, setF] = useState({ full_name: '', invite_email: '', employee_no: '', phone: '', roles: ['technician'] as string[], is_technician: true });
+  const [invite, setInvite] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const toggle = (r: string) => setF((x) => ({ ...x, roles: x.roles.includes(r) ? x.roles.filter((y) => y !== r) : [...x.roles, r] }));
   async function save() {
     setBusy(true);
-    const { error } = await supabase.from('company_members').insert({
+    const { data, error } = await supabase.from('company_members').insert({
       company_id: companyId, full_name: f.full_name.trim(), invite_email: f.invite_email.trim().toLowerCase(),
       employee_no: f.employee_no || null, phone: f.phone || null, roles: f.roles, is_technician: f.is_technician,
-    });
-    setBusy(false);
-    if (error) setErr(friendlyError(error.message)); else onSaved();
+    }).select('id').single();
+    if (error) { setBusy(false); setErr(friendlyError(error.message)); return; }
+    if (invite) {
+      try { const r = await sendInvite((data as { id: string }).id); onInvited?.(inviteMessage(r, f.invite_email.trim().toLowerCase()), r.dev_link); }
+      catch (e) { onInvited?.(`Added, but the invite email failed: ${(e as Error).message}. Use “Send invite” on their page to try again.`); }
+    }
+    setBusy(false); onSaved();
   }
   return (
     <Modal title="Add person" onClose={onClose}
@@ -91,6 +99,7 @@ export function AddPerson({ companyId, onClose, onSaved }: { companyId: string; 
         </div>
       </Field>
       <label className="check"><input type="checkbox" checked={f.is_technician} onChange={(e) => setF({ ...f, is_technician: e.target.checked })} /> Does inspection work (has qualifications)</label>
+      <label className="check"><input type="checkbox" checked={invite} onChange={(e) => setInvite(e.target.checked)} /> Email them an invite to set a password</label>
       <ErrorNote msg={err} />
     </Modal>
   );

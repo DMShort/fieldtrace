@@ -61,6 +61,7 @@ export interface SnapshotSection {
   equipment: { category?: string; make?: string; model?: string; serial_no?: string; asset_no?: string; cal_due_on?: string; description?: string }[];
   consumables: { product: string; manufacturer: string | null; batch_no: string | null; expires_on: string | null }[];
   rows: Record<string, unknown>[];
+  photos?: { path: string; caption: string | null; sha256: string; mime: string; row: number | null; item: string | null }[];
 }
 
 export interface Snapshot {

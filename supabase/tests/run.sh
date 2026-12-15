@@ -42,3 +42,8 @@ echo "── permissions"
 fresh ft_test_permissions
 psql "$BASE/ft_test_permissions" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql
 psql "$BASE/ft_test_permissions" -X -q -f supabase/tests/permissions.sql 2>&1 | grep -v '^$'
+
+echo "── attachments"
+fresh ft_test_attachments
+psql "$BASE/ft_test_attachments" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql
+psql "$BASE/ft_test_attachments" -X -q -f supabase/tests/attachments.sql 2>&1 | grep -v '^$'

@@ -11,14 +11,14 @@
 // the audit trail behave exactly as on Supabase.
 //
 // Usage:
-//   node tools/dev-server.mjs --db-url postgres://... [--port 54321] [--static app/dist]
+//   node tools/dev-server.mjs --db-url postgres://... [--port 54321] [--static app/dist] [--files ./.fieldtrace-files]
 //   node tools/dev-server.mjs --db-url ... add-user email@x.com password
 //
 // NOT for internet-facing use. Listens on 127.0.0.1 only.
 import http from 'node:http';
 import { createHmac, randomBytes, scryptSync, timingSafeEqual, randomUUID } from 'node:crypto';
-import { readFileSync, existsSync, statSync } from 'node:fs';
-import { join, extname, resolve } from 'node:path';
+import { readFileSync, existsSync, statSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join, extname, resolve, dirname } from 'node:path';
 import pg from 'pg';
 
 const argv = process.argv.slice(2);
@@ -26,6 +26,7 @@ const opt = (k, d) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i
 const DB_URL = opt('db-url', process.env.DATABASE_URL);
 const PORT = Number(opt('port', 54321));
 const STATIC = opt('static');
+const FILES = resolve(opt('files', process.env.FT_FILES ?? join(process.cwd(), '.fieldtrace-files')));
 const SECRET = opt('jwt-secret', process.env.FT_JWT_SECRET ?? randomBytes(32).toString('hex'));
 export const ANON_KEY = 'fieldtrace-local-anon-key';
 if (!DB_URL) { console.error('--db-url required'); process.exit(1); }
@@ -71,7 +72,7 @@ const send = (res, status, body, headers = {}) => {
   res.writeHead(status, { 'Content-Type': 'application/json', ...cors, ...headers });
   res.end(body === undefined ? '' : typeof body === 'string' ? body : JSON.stringify(body));
 };
-const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS', 'Access-Control-Expose-Headers': 'Content-Range' };
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS', 'Access-Control-Expose-Headers': 'Content-Range' };
 const readBody = (req) => new Promise((ok) => { let d = ''; req.on('data', (c) => (d += c)); req.on('end', () => { try { ok(d ? JSON.parse(d) : {}); } catch { ok({}); } }); });
 const ident = (s) => { if (!/^[a-z_][a-z0-9_]*$/.test(s)) throw httpErr(400, 'PGRST100', `Bad identifier: ${s}`); return `"${s}"`; };
 const httpErr = (status, code, message) => Object.assign(new Error(message), { status, code });
@@ -81,7 +82,7 @@ const httpErr = (status, code, message) => Object.assign(new Error(message), { s
 // ---------------------------------------------------------------------------
 async function auth(req, res, path, url) {
   if (path === '/health') return send(res, 200, { name: 'fieldtrace-local-auth', version: '0.1' });
-  const body = req.method === 'POST' ? await readBody(req) : {};
+  const body = req.method === 'POST' || req.method === 'PUT' ? await readBody(req) : {};
   if (path === '/token') {
     const grant = url.searchParams.get('grant_type');
     let user;
@@ -99,6 +100,21 @@ async function auth(req, res, path, url) {
     return send(res, 200, session(user));
   }
   const claims = verifyJwt((req.headers.authorization ?? '').replace(/^Bearer /i, ''));
+  if (path === '/recover') {
+    // Local: no email — the reset link is printed here instead.
+    const { rows } = await pool.query('select * from auth.users where lower(email) = lower($1)', [body.email]);
+    if (rows[0]) console.log(`[auth] password reset link for ${rows[0].email}: ${linkFor(rows[0], url.searchParams.get('redirect_to'), 'recovery')}`);
+    return send(res, 200, {});
+  }
+  if (path === '/user' && req.method === 'PUT') {
+    if (!claims) return send(res, 401, { code: 401, msg: 'Invalid token' });
+    if (body.password !== undefined) {
+      if (String(body.password).length < 8) return send(res, 422, { code: 'weak_password', msg: 'Password should be at least 8 characters.' });
+      await pool.query('update auth.users set encrypted_password = $2 where id = $1', [claims.sub, hashPassword(String(body.password))]);
+    }
+    const { rows } = await pool.query('select * from auth.users where id = $1', [claims.sub]);
+    return send(res, 200, userJson(rows[0]));
+  }
   if (path === '/user') {
     if (!claims) return send(res, 401, { code: 401, msg: 'Invalid token' });
     const { rows } = await pool.query('select * from auth.users where id = $1', [claims.sub]);
@@ -107,6 +123,30 @@ async function auth(req, res, path, url) {
   if (path === '/logout') return send(res, 204);
   if (path === '/otp' || path === '/magiclink') { console.log(`[auth] sign-in link requested for ${body.email} (no email sent locally)`); return send(res, 200, {}); }
   return send(res, 404, { msg: 'Not supported by the local server' });
+}
+
+// A sign-in link like the ones Supabase emails (implicit flow: tokens in the URL hash).
+function linkFor(user, redirectTo, type) {
+  const s = session(user);
+  const base = redirectTo || `http://127.0.0.1:${PORT}/set-password`;
+  return `${base}#access_token=${s.access_token}&refresh_token=${s.refresh_token}&expires_in=${s.expires_in}&expires_at=${s.expires_at}&token_type=bearer&type=${type}`;
+}
+
+// ---------------------------------------------------------------------------
+// Edge functions (local versions)
+// ---------------------------------------------------------------------------
+async function functions(req, res, path) {
+  if (path !== '/invite-member' || req.method !== 'POST') return send(res, 404, { error: 'Not supported by the local server' });
+  if (!verifyJwt((req.headers.authorization ?? '').replace(/^Bearer /i, ''))) return send(res, 401, { error: 'Sign in first.' });
+  const body = await readBody(req);
+  let email;
+  await withRole(req, async (c) => { email = (await c.query('select public.mark_invited($1) as e', [body.member_id])).rows[0].e; });
+  const existing = (await pool.query('select * from auth.users where lower(email) = lower($1)', [email])).rows[0];
+  if (existing) return send(res, 200, { status: 'exists' });
+  const { rows } = await pool.query('insert into auth.users (email, encrypted_password) values (lower($1), $2) returning *', [email, hashPassword(randomBytes(24).toString('hex'))]);
+  const link = linkFor(rows[0], body.redirect_to, 'invite');
+  console.log(`[auth] invite link for ${email}: ${link}`);
+  return send(res, 200, { status: 'sent', dev_link: link });
 }
 
 // ---------------------------------------------------------------------------
@@ -292,6 +332,42 @@ async function withRole(req, fn) {
 }
 
 // ---------------------------------------------------------------------------
+// Storage (Supabase Storage subset): one private bucket, files on disk.
+// Same rule as the Supabase policies: members of the company whose id starts the
+// path can read and add files; nothing is ever replaced or deleted.
+// ---------------------------------------------------------------------------
+const FILE_MIME = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.heic': 'image/heic', '.pdf': 'application/pdf' };
+const readRaw = (req) => new Promise((ok, bad) => { const parts = []; let n = 0;
+  req.on('data', (c) => { n += c.length; if (n > 26214400) { bad(httpErr(413, '413', 'File is larger than 25 MB')); req.destroy(); } else parts.push(c); });
+  req.on('end', () => ok(Buffer.concat(parts))); });
+async function storage(req, res, path) {
+  const m = path.match(/^\/object\/(?:authenticated\/)?([a-z0-9-]+)\/(.+)$/);
+  if (!m) return send(res, 404, { statusCode: '404', error: 'not_found', message: 'Not supported by the local server' });
+  const [, bucket, key] = m;
+  const name = decodeURIComponent(key);
+  if (bucket !== 'company-files' || name.includes('..') || name.startsWith('/')) return send(res, 400, { statusCode: '400', error: 'invalid', message: 'Invalid path' });
+  if (!verifyJwt((req.headers.authorization ?? '').replace(/^Bearer /i, ''))) return send(res, 403, { statusCode: '403', error: 'Unauthorized', message: 'Sign in first' });
+  let allowed = false;
+  await withRole(req, async (c) => { allowed = (await c.query('select coalesce(ft.is_member(ft.file_company($1, $2)), false) as ok', [bucket, name])).rows[0].ok; });
+  if (!allowed) return send(res, 403, { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' });
+  const file = join(FILES, bucket, name);
+  if (!file.startsWith(FILES)) return send(res, 400, { statusCode: '400', error: 'invalid', message: 'Invalid path' });
+  if (req.method === 'POST' || req.method === 'PUT') {
+    if (existsSync(file)) return send(res, 409, { statusCode: '409', error: 'Duplicate', message: 'The resource already exists' });
+    const body = await readRaw(req);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, body, { flag: 'wx' });
+    return send(res, 200, { Key: `${bucket}/${name}`, Id: randomUUID() });
+  }
+  if (req.method === 'GET') {
+    if (!existsSync(file)) return send(res, 404, { statusCode: '404', error: 'not_found', message: 'Object not found' });
+    res.writeHead(200, { 'Content-Type': FILE_MIME[extname(file).toLowerCase()] ?? 'application/octet-stream', 'Cache-Control': 'no-store', ...cors });
+    return res.end(readFileSync(file));
+  }
+  return send(res, 405, { statusCode: '405', error: 'method', message: 'Not allowed' });
+}
+
+// ---------------------------------------------------------------------------
 // Static app (optional) + server
 // ---------------------------------------------------------------------------
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png' };
@@ -326,6 +402,8 @@ if (argv.includes('add-user')) {
     try {
       if (url.pathname.startsWith('/auth/v1')) return await auth(req, res, url.pathname.slice(8), url);
       if (url.pathname.startsWith('/rest/v1')) return await withRole(req, (c) => rest(req, res, url.pathname.slice(8), url, c));
+      if (url.pathname.startsWith('/storage/v1')) return await storage(req, res, url.pathname.slice(11));
+      if (url.pathname.startsWith('/functions/v1')) return await functions(req, res, url.pathname.slice(13));
       if (STATIC) return await serveStatic(req, res, url);
       send(res, 404, { message: 'Not found' });
     } catch (e) {

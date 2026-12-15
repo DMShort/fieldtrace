@@ -120,6 +120,16 @@ select test.fails('without write permission no revisions', format($$select publi
 select test.fails('removing a method needs a reason', format($$update public.review_authorisations set voided_at = now() where member_id = %L$$, :'jordan'), 'reason');
 update public.review_authorisations set voided_at = now(), void_reason = 'Moved to rope access team' where member_id = :'jordan';
 select test.ok('removed method blocks review again', ft.review_blocker(:'jordan', 'UT') like 'Not authorised%');
+-- Invites
+:as_casey \g /dev/null
+select test.fails('technicians cannot send invites', format('select public.mark_invited(%L)', :'riley'), 'Managers only');
+:as_sam \g /dev/null
+select public.mark_invited(:'riley') as invited_email \gset
+select test.ok('manager invite returns the address and is recorded',
+  :'invited_email' = 'riley@demo.fieldtrace'
+  and (select invite_count = 1 and invited_at is not null from public.company_members where id = :'riley')
+  and exists (select 1 from public.audit_entries where record_id = :'riley' and reason = 'Invite email sent'));
+select test.fails('no invite for someone already signed in', format('select public.mark_invited(%L)', :'casey'), 'already signed in');
 select test.ok('audit chain intact', (select ok from public.verify_audit_chain(:'co')));
 
 reset role;

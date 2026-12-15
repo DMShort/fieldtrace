@@ -16,6 +16,12 @@ export default function SignIn() {
     setBusy(false);
   }
 
+  async function forgot() {
+    if (!email) { setMsg('Enter your email first.'); return; }
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/set-password` });
+    setMsg(error ? error.message : 'If that address has an account, we\u2019ve emailed a link to set a new password.');
+  }
+
   async function magicLink() {
     if (!email) { setMsg('Enter your email first.'); return; }
     const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
@@ -31,6 +37,7 @@ export default function SignIn() {
         <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></label>
         <button disabled={busy}>Sign in</button>
         <button type="button" className="ghost" onClick={magicLink}>Email me a sign-in link</button>
+        <button type="button" className="linklike small" onClick={forgot}>Forgot password?</button>
         {msg && <p className="msg">{msg}</p>}
         <p className="muted small">Accounts are set up by your company administrator.</p>
         {getConfig().mode !== 'hosted' && (

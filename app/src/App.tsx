@@ -19,9 +19,11 @@ import Limits from './reports/Limits';
 import Equipment, { EquipmentDetail } from './pages/Equipment';
 import ClientReport from './reports/ClientReport';
 import Timesheets from './timesheets/Timesheets';
+import SetPassword from './pages/SetPassword';
 
 function Routed() {
   const { session, loading, current, hasRole } = useSession();
+  if (location.pathname === '/set-password' && !loading) return <SetPassword />;
   if (loading) return <div className="center muted">Loading…</div>;
   if (!session) return <SignIn />;
   if (!current) return <div className="center"><p>Your account isn't linked to a company yet. Ask your administrator for an invite.</p></div>;

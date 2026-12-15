@@ -7,6 +7,8 @@ import { addMonths, fmtDate, today } from '../lib/format';
 import { Badge, Empty, ErrorNote, ExpiryBadge, Field, Modal, PageHeader, RoleChips, Tabs, VoidButton } from '../components/ui';
 import { AuthChip, type Auth } from './People';
 import ReportPermissions from './ReportPermissions';
+import { RecordFiles } from '../components/Attachments';
+import { inviteMessage, sendInvite } from '../lib/invite';
 
 type Tab = 'quals' | 'vocs' | 'eyes' | 'holds';
 
@@ -53,6 +55,8 @@ export default function Person() {
         sub={<>{m.invite_email}{m.employee_no && ` · ${m.employee_no}`}{m.phone && ` · ${m.phone}`} <RoleChips roles={m.roles} /> {!m.active && <Badge tone="bad">Inactive</Badge>}</>}
         actions={canEdit && <><button className="ghost" onClick={() => setModal('edit')}>Edit</button><button className="ghost" onClick={() => setModal('suspend')}>Suspend…</button></>} />
 
+      <InviteStatus m={m} canEdit={canEdit} onChange={reloadAll} />
+
       <div className="card">
         <h3>Can sign for today</h3>
         {a.length ? <div className="chips">{a.sort((x, y) => x.method_code.localeCompare(y.method_code)).map((x) => <AuthChip key={x.method_code} a={x} />)}</div>
@@ -77,12 +81,13 @@ export default function Person() {
           {canEdit && <button className="ghost" onClick={() => setModal('qual')}>+ Add qualification</button>}
           {vis(quals.data as Qual[]).length === 0 && <Empty>No qualifications.</Empty>}
           <table className="tbl">
-            <thead><tr><th>Method</th><th>Level</th><th>Scheme / sector</th><th>Cert no.</th><th>Issued</th><th>Expiry</th><th></th></tr></thead>
+            <thead><tr><th>Method</th><th>Level</th><th>Scheme / sector</th><th>Cert no.</th><th>Issued</th><th>Expiry</th><th>Certificate</th><th></th></tr></thead>
             <tbody>{vis(quals.data as Qual[]).map((q) => (
               <tr key={q.id} className={q.voided_at ? 'voided' : ''}>
                 <td><strong>{q.method_code}</strong></td><td>{q.level}</td><td>{q.scheme}{q.sector && <div className="muted small">{q.sector}</div>}</td>
                 <td>{q.cert_number ?? '—'}</td><td>{fmtDate(q.issued_on)}</td>
                 <td>{q.voided_at ? <Badge>Void: {q.void_reason}</Badge> : <ExpiryBadge date={q.expires_on} />}</td>
+                <td><RecordFiles table="qualifications" id={q.id} canEdit={canEdit && !q.voided_at} /></td>
                 <td>{canEdit && !q.voided_at && <VoidButton what="qualification" onVoid={(r) => doVoid('qualifications')(q.id, r)} />}</td>
               </tr>))}</tbody>
           </table>
@@ -94,12 +99,13 @@ export default function Person() {
           {canEdit && <button className="ghost" onClick={() => setModal('voc')}>+ Add VoC</button>}
           {vis(vocs.data as Voc[]).length === 0 && <Empty>No VoCs. Clients marked "VoC required" need one before this person can sign reports for them.</Empty>}
           <table className="tbl">
-            <thead><tr><th>Method</th><th>Client</th><th>Procedure</th><th>Assessed</th><th>Expiry</th><th></th></tr></thead>
+            <thead><tr><th>Method</th><th>Client</th><th>Procedure</th><th>Assessed</th><th>Expiry</th><th>Evidence</th><th></th></tr></thead>
             <tbody>{vis(vocs.data as Voc[]).map((v) => (
               <tr key={v.id} className={v.voided_at ? 'voided' : ''}>
                 <td><strong>{v.method_code}</strong></td><td>{v.client?.name ?? 'Any'}</td><td>{v.procedure_ref ?? '—'}</td>
                 <td>{fmtDate(v.assessed_on)}<div className="muted small">{v.assessed_by}</div></td>
                 <td>{v.voided_at ? <Badge>Void: {v.void_reason}</Badge> : <ExpiryBadge date={v.expires_on} />}</td>
+                <td><RecordFiles table="vocs" id={v.id} canEdit={canEdit && !v.voided_at} /></td>
                 <td>{canEdit && !v.voided_at && <VoidButton what="VoC" onVoid={(r) => doVoid('vocs')(v.id, r)} />}</td>
               </tr>))}</tbody>
           </table>
@@ -111,13 +117,14 @@ export default function Person() {
           {canEdit && <button className="ghost" onClick={() => setModal('eye')}>+ Add eye test</button>}
           {vis(eyes.data as Eye[]).length === 0 && <Empty>No eye tests recorded. A current near-vision test is needed to sign any report.</Empty>}
           <table className="tbl">
-            <thead><tr><th>Tested</th><th>Near vision</th><th>Colour</th><th>Examiner</th><th>Expiry</th><th></th></tr></thead>
+            <thead><tr><th>Tested</th><th>Near vision</th><th>Colour</th><th>Examiner</th><th>Expiry</th><th>Certificate</th><th></th></tr></thead>
             <tbody>{vis(eyes.data as Eye[]).map((e) => (
               <tr key={e.id} className={e.voided_at ? 'voided' : ''}>
                 <td>{fmtDate(e.tested_on)}</td>
                 <td>{e.near_vision_pass ? <Badge tone="ok">Pass</Badge> : <Badge tone="bad">Fail</Badge>}<div className="muted small">{e.near_vision_detail}</div></td>
                 <td>{e.colour_vision_pass == null ? '—' : e.colour_vision_pass ? 'Pass' : 'Fail'}</td><td>{e.examiner}</td>
                 <td>{e.voided_at ? <Badge>Void: {e.void_reason}</Badge> : <ExpiryBadge date={e.expires_on} warnDays={30} />}</td>
+                <td><RecordFiles table="eye_tests" id={e.id} canEdit={canEdit && !e.voided_at} /></td>
                 <td>{canEdit && !e.voided_at && <VoidButton what="eye test" onVoid={(r) => doVoid('eye_tests')(e.id, r)} />}</td>
               </tr>))}</tbody>
           </table>
@@ -268,5 +275,24 @@ function EditPerson({ m, onClose, onSaved }: { m: Member; onClose: () => void; o
       <label className="check"><input type="checkbox" checked={f.is_technician} onChange={(e) => setF({ ...f, is_technician: e.target.checked })} /> Does inspection work</label>
       <label className="check"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Active (can sign in)</label>
     </FormModal>
+  );
+}
+
+function InviteStatus({ m, canEdit, onChange }: { m: Member; canEdit: boolean; onChange: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ text: string; link?: string; bad?: boolean } | null>(null);
+  if (m.user_id) return null;
+  async function go() {
+    setBusy(true); setMsg(null);
+    try { const r = await sendInvite(m.id); setMsg({ text: inviteMessage(r, m.invite_email), link: r.dev_link }); onChange(); }
+    catch (e) { setMsg({ text: (e as Error).message, bad: true }); }
+    setBusy(false);
+  }
+  return (
+    <div className="card invite-status">
+      <p><strong>Not signed in yet.</strong> {m.invited_at ? <>Invite sent {fmtDate(m.invited_at)}{(m.invite_count ?? 0) > 1 && ` (${m.invite_count} times)`}.</> : 'No invite sent.'}
+        {canEdit && <> <button className="ghost small" disabled={busy} onClick={go}>{busy ? 'Sending…' : m.invited_at ? 'Resend invite' : 'Send invite'}</button></>}</p>
+      {msg && <p className={msg.bad ? 'warn small' : 'okline small'}>{msg.text}{msg.link && <> <a href={msg.link}>Local test: open the invite link</a></>}</p>}
+    </div>
   );
 }

@@ -5,6 +5,7 @@ import { useSession } from '../lib/session';
 import { useLoad, friendlyError, voidRecord, type Member } from '../lib/data';
 import { addMonths, fmtDate, today } from '../lib/format';
 import { Badge, Empty, ErrorNote, ExpiryBadge, Field, Modal, PageHeader, Tabs, VoidButton } from '../components/ui';
+import { RecordFiles } from '../components/Attachments';
 
 type Status = 'in_service' | 'quarantined' | 'out_for_cal' | 'retired';
 const STATUS: Record<Status, string> = { in_service: 'In service', quarantined: 'Quarantined', out_for_cal: 'Out for calibration', retired: 'Retired' };
@@ -68,12 +69,13 @@ export default function Equipment() {
       {tab === 'consumables' && (<>
         {!cons.loading && clist.length === 0 && <Empty>No consumables yet. Add each batch you use — worksheets record the batch numbers.</Empty>}
         <table className="tbl">
-          <thead><tr><th>Product</th><th>Batch</th><th>Methods</th><th>Expiry</th><th></th></tr></thead>
+          <thead><tr><th>Product</th><th>Batch</th><th>Methods</th><th>Expiry</th><th>Batch certificate</th><th></th></tr></thead>
           <tbody>{clist.map((c) => (
             <tr key={c.id} className={c.expiry_status === 'expired' ? 'voided' : ''}>
               <td><strong>{c.product}</strong><div className="muted small">{c.manufacturer}</div></td>
               <td>{c.batch_no}</td><td>{c.method_codes.join(', ')}</td>
               <td>{c.expires_on ? <ExpiryBadge date={c.expires_on} warnDays={30} /> : <span className="muted">No expiry</span>}</td>
+              <td><RecordFiles table="consumables" id={c.id} canEdit={canEdit} /></td>
               <td>{canEdit && <VoidButton what="batch" label="Remove" onVoid={async (r) => { const { error } = await voidRecord('consumables', c.id, r); if (!error) cons.reload(); return friendlyError(error?.message); }} />}</td>
             </tr>))}</tbody>
         </table>
@@ -187,9 +189,10 @@ export function EquipmentDetail() {
           <div className="pagehead"><h3>Calibration</h3>{canEdit && <button className="ghost small" onClick={() => setModal('cal')}>+ Record calibration</button>}</div>
           {e.cal_due_on ? <p>Due <ExpiryBadge date={e.cal_due_on} warnDays={30} /></p> : <p className="warn">No calibration on record — it can't be used until one is entered.</p>}
           <label className="check small"><input type="checkbox" checked={showVoid} onChange={(ev) => setShowVoid(ev.target.checked)} /> Show voided</label>
-          <table className="tbl"><thead><tr><th>Calibrated</th><th>Due</th><th>By / cert</th><th></th></tr></thead>
+          <table className="tbl"><thead><tr><th>Calibrated</th><th>Due</th><th>By / cert</th><th>Certificate</th><th></th></tr></thead>
             <tbody>{((cals.data ?? []) as Cal[]).filter((c) => showVoid || !c.voided_at).map((c) => (
               <tr key={c.id} className={c.voided_at ? 'voided' : ''}><td>{fmtDate(c.calibrated_on)}</td><td>{fmtDate(c.due_on)}</td><td>{c.provider}<div className="muted small">{c.cert_number}</div></td>
+                <td><RecordFiles table="calibrations" id={c.id} canEdit={canEdit && !c.voided_at} /></td>
                 <td>{c.voided_at ? <Badge>Void: {c.void_reason}</Badge> : canEdit && <VoidButton what="calibration record" onVoid={async (r) => { const { error } = await voidRecord('calibrations', c.id, r); if (!error) reload(); return friendlyError(error?.message); }} />}</td></tr>))}</tbody></table>
         </div>
         <div className="card">

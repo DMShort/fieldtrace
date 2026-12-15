@@ -8,6 +8,13 @@ import { initSupabase } from './lib/supabase'
 
 const root = createRoot(document.getElementById('root')!)
 
+// Invite / password-reset links arrive with tokens in the URL hash. Remember what kind of link it
+// was (the sign-in library clears the hash) and make sure it lands on the set-password page.
+if (/[#&]type=(invite|recovery)/.test(location.hash)) {
+  sessionStorage.setItem('ft.authHash', location.hash)
+  if (location.pathname !== '/set-password') history.replaceState(null, '', '/set-password' + location.hash)
+}
+
 loadConfig().then((config) => {
   if (!config) {
     // Self-hosted first run with no config.json: ask where the database is.

@@ -8,3 +8,4 @@ supabase/.temp
 *.pem
 licence-signing-key*
 app/public/config.json
+.fieldtrace-files/

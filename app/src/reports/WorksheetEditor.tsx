@@ -7,6 +7,7 @@ import { fmtDate, fmtDateTime } from '../lib/format';
 import { Badge, Empty, ErrorNote, Field, Modal, PageHeader } from '../components/ui';
 import { isBadResult, nextLocations, num, parsePaste, readingStatus, ruleHint, templateFor, type TemplateRule, type WorksheetTemplate } from './templates';
 import type { Row, Worksheet, WsConsumable, WsEquipment } from './types';
+import { PhotosPanel } from '../components/Attachments';
 import { ITEM_TYPES, applyDetail, itemSummary, itemType, visibleFields, type ItemType } from './items';
 
 // Results for one job-pack item, filled in on site.
@@ -41,6 +42,7 @@ export default function WorksheetEditor() {
       {t.kind === 'thickness'
         ? <ThicknessGrid ws={w} rows={(rows.data ?? []) as Row[]} locked={locked} onChange={() => { rows.reload(); changed(); }} />
         : <ResultsGrid ws={w} template={t} rows={(rows.data ?? []) as Row[]} locked={locked} onChange={() => { rows.reload(); changed(); }} onWorksheetChange={() => { ws.reload(); rows.reload(); changed(); }} />}
+      <PhotosPanel ws={w} rows={(rows.data ?? []) as Row[]} locked={locked} />
       <EditLog ws={w} template={t} tick={tick} />
     </section>
   );
@@ -534,6 +536,17 @@ export function describe(e: LogEntry, label: (k: string) => string): string[] {
     if (f.includes('content')) out.push(...ch((o.content ?? {}) as Record<string, unknown>, (n.content ?? {}) as Record<string, unknown>).filter((x) => !x.startsWith('Row defaults')));
     if (e.action === 'VOID') out.push('Results removed');
     return out.length ? out : [];
+  }
+  if (e.table_name === 'attachments') {
+    const cap = show(n.caption ?? n.file_name);
+    if (e.action === 'INSERT') return [`Photo added: ${cap}`];
+    if (e.action === 'VOID') return [`Photo removed: ${cap}`];
+    const f = e.changed_fields ?? [];
+    return [
+      ...(f.includes('caption') ? [`Photo caption: ${show(o.caption)} → ${show(n.caption)}`] : []),
+      ...(f.includes('row_id') ? [`Photo ${cap} moved to ${n.row_id ? 'a results row' : 'general'}`] : []),
+      ...(f.includes('in_report') ? [`Photo ${cap} ${n.in_report ? 'added to' : 'taken out of'} the report`] : []),
+    ];
   }
   const what = e.table_name === 'worksheet_rows' ? `Row ${show(n.seq)}` : e.table_name === 'worksheet_equipment' ? 'Equipment' : 'Consumable';
   const name = e.table_name === 'worksheet_rows' ? '' : ` ${show((n.snapshot as Record<string, unknown> | null)?.serial_no ?? (n.snapshot as Record<string, unknown> | null)?.product ?? n.description ?? n.batch_no ?? '')}`.replace(' —', '');

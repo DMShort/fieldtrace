@@ -47,3 +47,8 @@
 .p-item { font-weight: 400; margin-top: 0.5mm; }
 
 .p-supersedes { border: 1.5px solid #222; border-left-width: 5px; padding: 6px 10px; margin: 6px 0 12px; font-size: 10pt; }
+
+.p-photos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 4px 0 8px; }
+.p-photo { margin: 0; break-inside: avoid; page-break-inside: avoid; }
+.p-photo .thumb { width: 100%; max-height: 82mm; object-fit: contain; border: 1px solid #bbb; background: #fafafa; display: block; }
+.p-photo figcaption { font-size: 9pt; margin-top: 2px; }

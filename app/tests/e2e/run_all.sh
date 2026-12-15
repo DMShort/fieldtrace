@@ -15,4 +15,6 @@ run sub_techniques
 run flexible_items
 run timesheets
 run report_permissions
+run photos
+run invites
 exit $fail

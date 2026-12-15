@@ -5,6 +5,7 @@ import { fmtDate } from '../lib/format';
 import { isBadResult, num, readingStatus, templateFor } from './templates';
 import { itemSummary } from './items';
 import type { Issue, Snapshot, SnapshotSection } from './types';
+import { Thumb } from '../components/Attachments';
 import './client-report.css';
 
 // The client copy, rendered only from the frozen issued snapshot. One report,
@@ -166,6 +167,12 @@ function Section({ n, x }: { n: number | null; x: SnapshotSection }) {
       )}
       {c.summary ? <p className="p-text p-note"><b>Results:</b> {String(c.summary)}</p> : null}
       {c.limitations ? <p className="p-text p-note"><b>Limitations:</b> {String(c.limitations)}</p> : null}
+      {(x.photos ?? []).length > 0 && <>
+        <h3>Photos</h3>
+        <div className="p-photos">{(x.photos ?? []).map((ph, k) => (
+          <figure key={k} className="p-photo"><Thumb path={ph.path} alt={ph.caption ?? ''} />
+            <figcaption>Photo {n ? `${n}.` : ''}{k + 1}{ph.caption && ` — ${ph.caption}`}{ph.row && <span className="p-small"> (row {ph.row}{ph.item && `, ${ph.item}`})</span>}</figcaption></figure>))}</div>
+      </>}
       <p className="p-small">Tested by {x.technician.name}, {fmtDate(String(c.test_date ?? x.technician.completed_at))}</p>
     </section>
   );
