@@ -143,6 +143,26 @@ begin
     (co, j1, 0, 'UT', 'ut_thickness', 'Digester 3 shell — course 2 grid', 'AS 3788', 'CN-UT-002 Rev 3', 'Min allowable 10.5 mm', '24-point grid'),
     (co, j1, 0, 'UT', 'ut_thickness', 'Nozzles N1–N4 — 4 points each', 'AS 3788', 'CN-UT-002 Rev 3', 'Min allowable 10.5 mm', '16 points');
 
+  -- Charge-out rates (made-up figures) and invoice details
+  update public.companies set payment_details = 'Demo Bank · BSB 000-000 · Account 00000000 · Ref: invoice number',
+         quote_terms = 'Rates exclude GST. Quote valid 30 days. Standby charged at the ordinary rate. Minimum 4 hours per call-out.'
+   where id = co;
+  declare rc uuid;
+  begin
+    insert into public.rate_cards (company_id, name, notes) values (co, 'Standard rates 2027', 'Default charge-out rates') returning id into rc;
+    insert into public.rate_items (company_id, rate_card_id, kind, band, description, unit, rate) values
+      (co, rc, 'labour', 'ordinary', 'NDT technician — ordinary time', 'hour', 125),
+      (co, rc, 'labour', 'overtime', 'NDT technician — overtime', 'hour', 175),
+      (co, rc, 'labour', 'weekend', 'NDT technician — weekend', 'hour', 190),
+      (co, rc, 'labour', 'holiday', 'NDT technician — public holiday', 'hour', 250),
+      (co, rc, 'travel', null, 'Travel time', 'hour', 95),
+      (co, rc, 'mobilisation', null, 'Mobilisation / demobilisation', 'lot', 450),
+      (co, rc, 'equipment', null, 'UT flaw detector hire', 'day', 120),
+      (co, rc, 'equipment', null, 'MFL floor scanner hire', 'day', 650),
+      (co, rc, 'consumable', null, 'PT consumables kit', 'each', 45),
+      (co, rc, 'report', null, 'Report preparation', 'each', 150);
+  end;
+
   -- Sam reviews reports for the methods he's senior in
   insert into public.review_authorisations (company_id, member_id, method_code, reason)
   select co, mgr, m, 'Demo: senior technician, approved reviewer'
