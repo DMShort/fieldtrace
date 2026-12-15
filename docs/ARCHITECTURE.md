@@ -176,6 +176,12 @@ Quote ─► Job ─► JOB PACK  (manager, from the technique library)
                   submit → review (qualified in every technique, not one of the testers) → issue → revise
 ```
 
+Techniques and sub-techniques are listed in `app/src/reports/templates.ts`
+(`TECHNIQUES` and `TEMPLATES`). Each sub-technique is one results sheet. To add
+one: add its entry there (fields, test conditions, results columns), then add
+its default rules in a new migration. A unit test fails if a rule names a field
+the sheet doesn't have, or if a sheet has no rules.
+
 Required test conditions and their limits live in `template_rules` (defaults follow
 ISO 3059 / ISO 9934 / ISO 3452 / ISO 17637 practice); a company can add its own,
 tighter rules to match its procedures.

@@ -72,10 +72,13 @@ docs/                Architecture, deployment options
 - [x] **Reports** — one combined job report (or one per technique) from completed worksheets;
       submit → review/return → issue → revise, enforced by the database; issued copies frozen with a
       fingerprint; clean A4 client copy (report only) to print or save as PDF
-- [x] Worksheet templates: UT thickness, UT weld, MT, PT, VT, ET surface, MFL tank floor
+- [x] Technique → sub-technique catalogue (25 results sheets): MT and PT (colour contrast / fluorescent);
+      UT (thickness, welds, nozzles, nodes, T-sections, castings, forgings); ET (welds, tubes, forgings, castings);
+      PAUT welds; TOFD welds; VACBOX; VT welds; MFL tank floors; Weld inspection (fit-up, new welds,
+      welder qualification, QA / document review)
 - [x] Equipment & consumables register — calibration history, assign/return, quarantine with reasons, batches with expiry
 - [x] Company test-condition limits — tighten, add or (flagged) loosen per field, with reasons, audited
-- [ ] Photos · RT / tube ET / PAUT templates · Timesheets · Quotes & invoices · Sales page + demo · Timesheets · Raw data · Quotes/invoices · File uploads · Sales page + demo
+- [ ] Photos · RT / PAUT corrosion mapping / ACFM sheets · Timesheets · Quotes & invoices · Sales page + demo · Timesheets · Raw data · Quotes/invoices · File uploads · Sales page + demo
 
 ## Running locally
 

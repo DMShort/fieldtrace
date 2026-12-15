@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { useLoad, friendlyError } from '../lib/data';
-import { Badge, ErrorNote, Field, Modal, PageHeader, Tabs } from '../components/ui';
-import { TEMPLATES, num, type WorksheetTemplate } from './templates';
+import { Badge, ErrorNote, Field, Modal, PageHeader } from '../components/ui';
+import TechniquePicker from './TechniquePicker';
+import { TEMPLATES, num, templateFor, type WorksheetTemplate } from './templates';
 
 export interface EffectiveRule {
   template: string; key: string; label: string; required: boolean; min_value: number | null; max_value: number | null; unit: string | null;
@@ -30,7 +31,7 @@ export default function Limits() {
   return (
     <section>
       <PageHeader title="Test condition limits" sub="What each results sheet must record before it can be completed, and the limits. Defaults follow common ISO practice — set your own to match your procedures. Every change needs a reason and is kept in the audit trail." />
-      <div className="tabbar"><Tabs value={tpl} onChange={setTpl} tabs={TEMPLATES.map((x) => ({ key: x.key, label: x.name }))} /></div>
+      <div className="card pickcard"><TechniquePicker method={templateFor(tpl).method} template={tpl} onChange={(_m, k) => setTpl(k)} /></div>
       <ErrorNote msg={rules.error} />
       <table className="tbl limits">
         <thead><tr><th>Field</th><th>When</th><th>Required</th><th>Limit</th><th>Source</th><th></th></tr></thead>

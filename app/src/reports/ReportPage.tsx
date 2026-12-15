@@ -6,6 +6,7 @@ import { useLoad, friendlyError, voidRecord } from '../lib/data';
 import { fmtDateTime } from '../lib/format';
 import { Badge, Empty, ErrorNote, Field, Modal, PageHeader } from '../components/ui';
 import { ReportStatusBadge, useCompletedWorksheets, type DoneWorksheet } from './Reports';
+import { techniqueShort } from './templates';
 import type { Issue, Report } from './types';
 
 interface Section { id: string; seq: number; worksheet_id: string; worksheet: { id: string; method_code: string; status: string; technician_id: string | null; completed_at: string | null; item: { scope: string } | null; technician: { full_name: string } | null } | null }
@@ -59,7 +60,7 @@ function Sections({ r, secs, locked, onChange }: { r: Report; secs: Section[]; l
       {secs.length === 0 && <p className="muted">No results added yet.</p>}
       <ul className="plain">{secs.map((s, i) => (
         <li key={s.id} className="line">
-          <span><span className="seq">{i + 1}</span> <Badge tone="accent">{s.worksheet?.method_code}</Badge> <Link to={`/worksheets/${s.worksheet_id}`}>{s.worksheet?.item?.scope}</Link>
+          <span><span className="seq">{i + 1}</span> <Badge tone="accent">{techniqueShort(s.worksheet?.method_code ?? '')}</Badge> <Link to={`/worksheets/${s.worksheet_id}`}>{s.worksheet?.item?.scope}</Link>
             <span className="muted small"> · {s.worksheet?.status === 'completed' ? `completed by ${s.worksheet?.technician?.full_name} ${fmtDateTime(s.worksheet?.completed_at)}` : 'not completed'}</span></span>
           {!locked && <button className="ghost small danger" onClick={async () => { await voidRecord('report_sections', s.id, 'Removed from report while drafting'); onChange(); }}>Remove</button>}
         </li>))}</ul>

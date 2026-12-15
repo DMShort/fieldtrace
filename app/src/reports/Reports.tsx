@@ -6,6 +6,7 @@ import { useLoad, friendlyError } from '../lib/data';
 import { fmtDate } from '../lib/format';
 import { Badge, Empty, ErrorNote, Field, Modal, PageHeader } from '../components/ui';
 import { STATUS_LABEL, type Report, type ReportStatus } from './types';
+import { techniqueShort } from './templates';
 
 export function ReportStatusBadge({ s, rev }: { s: ReportStatus; rev?: number }) {
   const tone = s === 'draft' ? 'neutral' : s === 'submitted' ? 'amber' : s === 'approved' ? 'accent' : 'ok';
@@ -96,7 +97,7 @@ export function NewReport({ jobId, companyId, jobTitle, onClose }: { jobId: stri
         <label key={w.id} className="check">
           <input type="checkbox" checked={sel.includes(w.id)} disabled={w.status !== 'completed'}
             onChange={(e) => setPicked(e.target.checked ? [...sel, w.id] : sel.filter((x) => x !== w.id))} />
-          <Badge tone="accent">{w.method_code}</Badge> {w.item?.scope} <span className="muted small">{w.status === 'completed' ? `· ${w.technician?.full_name}` : '· not completed yet'}</span>
+          <Badge tone="accent">{techniqueShort(w.method_code)}</Badge> {w.item?.scope} <span className="muted small">{w.status === 'completed' ? `· ${w.technician?.full_name}` : '· not completed yet'}</span>
         </label>
       ))}
       {sel.length > 1 && (

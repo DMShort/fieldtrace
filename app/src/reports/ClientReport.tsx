@@ -69,7 +69,7 @@ export function ReportPaper({ s }: { s: Snapshot }) {
         <>
           <h2>Summary of testing</h2>
           <table className="p-table"><thead><tr><th>#</th><th>Technique</th><th>Item / scope</th><th>Result</th></tr></thead>
-            <tbody>{s.sections.map((x, k) => <tr key={k}><td>{k + 1}</td><td>{x.method.name}</td><td>{x.scope}</td><td>{sectionResult(x)}</td></tr>)}</tbody></table>
+            <tbody>{s.sections.map((x, k) => <tr key={k}><td>{k + 1}</td><td>{x.method.name}<div className="p-small">{templateFor(x.template).sub}</div></td><td>{x.scope}</td><td>{sectionResult(x)}</td></tr>)}</tbody></table>
         </>
       )}
       {c.summary ? <><h2>Summary</h2><p className="p-text">{String(c.summary)}</p></> : null}
@@ -122,7 +122,7 @@ function Section({ n, x }: { n: number | null; x: SnapshotSection }) {
 
   return (
     <section className="p-section">
-      <h2 className="p-sec-title">{n && `${n}. `}{x.method.name} — {x.scope}</h2>
+      <h2 className="p-sec-title">{n && `${n}. `}{x.method.name}{t.sub && ` (${t.sub.toLowerCase()})`} — {x.scope}</h2>
       <table className="p-kv cols2"><tbody>
         {kv('Technique')}{c.acceptance ? <tr><th>Acceptance criteria</th><td>{String(c.acceptance)}</td></tr> : null}{kv('Item')}
       </tbody></table>

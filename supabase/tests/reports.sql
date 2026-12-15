@@ -58,7 +58,7 @@ insert into public.job_pack_items (company_id, job_id, seq, method_code, templat
   values (:'co', :'job', 0, 'UT', 'ut_thickness', 'Spool S-101 wall thickness', 'AS 4041', 'CN-UT-002 Rev 3', 'Min 5.0 mm', '10 points')
   returning id as i_ut \gset
 insert into public.job_pack_items (company_id, job_id, seq, method_code, template, scope, standard, procedure, acceptance, extent)
-  values (:'co', :'job', 0, 'MT', 'mt_results', 'Spool S-101 butt welds W1–W4', 'AS 4041', 'CN-MT-001 Rev 5', 'AS 4037 Table 9.1', '100%')
+  values (:'co', :'job', 0, 'MT', 'mt_visible', 'Spool S-101 butt welds W1–W4', 'AS 4041', 'CN-MT-001 Rev 5', 'AS 4037 Table 9.1', '100%')
   returning id as i_mt \gset
 insert into public.job_pack_items (company_id, job_id, seq, method_code, template, scope)
   values (:'co', :'job', 0, 'VT', 'vt_results', 'Spool S-102 welds') returning id as i_vt \gset
@@ -66,13 +66,13 @@ select test.ok('pack items numbered 1..3', (select array_agg(seq order by seq) =
 
 -- 2. Technician changes the pack in the field ---------------------------------------------------------
 :as_casey \g /dev/null
-select test.fails('technique change needs a reason', format($$select public.pack_change_technique(%L, 'PT', 'pt_results', '')$$, :'i_mt'), 'Say why');
-select public.pack_change_technique(:'i_mt', 'PT', 'pt_results', 'Spool is 316 stainless — non-magnetic, MT not possible', 'CN-PT-001 Rev 2') as i_pt \gset
+select test.fails('technique change needs a reason', format($$select public.pack_change_technique(%L, 'PT', 'pt_visible', '')$$, :'i_mt'), 'Say why');
+select public.pack_change_technique(:'i_mt', 'PT', 'pt_visible', 'Spool is 316 stainless — non-magnetic, MT not possible', 'CN-PT-001 Rev 2') as i_pt \gset
 select test.ok('MT line kept as replaced', (select status = 'replaced' from public.job_pack_items where id = :'i_mt'));
 select test.ok('PT line created from it, scope and acceptance carried over',
   (select method_code = 'PT' and change_type = 'technique_change' and related_item_id = :'i_mt' and scope like 'Spool S-101 butt%'
           and acceptance = 'AS 4037 Table 9.1' and procedure = 'CN-PT-001 Rev 2' from public.job_pack_items where id = :'i_pt'));
-select public.pack_add_item(:'job', 'PT', 'pt_results', 'W2 root area — confirm UT indication', 'Confirm suspected crack found by UT', 'supplementary', :'i_ut') as i_sup \gset
+select public.pack_add_item(:'job', 'PT', 'pt_visible', 'W2 root area — confirm UT indication', 'Confirm suspected crack found by UT', 'supplementary', :'i_ut') as i_sup \gset
 select public.pack_change_scope(:'i_vt', 'S-102 not delivered to workshop yet', null, true) \g /dev/null
 select test.ok('scope change: item marked not done', (select status = 'not_done' and change_type = 'scope_change' from public.job_pack_items where id = :'i_vt'));
 select test.fails('cannot start a worksheet on a not-done item', format('select public.start_worksheet(%L)', :'i_vt'), 'not done');
@@ -119,14 +119,11 @@ insert into public.worksheet_equipment (company_id, worksheet_id, description) v
 select test.ok('results row with no Accept/Reject blocks completion', test.has_problem(:'w_pt', 'no result'));
 select test.ok('consumables required for PT', test.has_problem(:'w_pt', 'No consumables listed'));
 update public.worksheet_rows set data = data || '{"result":"Reject"}' where worksheet_id = :'w_pt' and seq = 2;
-update public.worksheets set content = content || '{"penetrant_type":"Fluorescent","surface_temp":"8","dwell_time":"10","dev_time":"10","uv_intensity":"800","ambient_light":"15"}' where id = :'w_pt';
+update public.worksheets set content = content || '{"surface_temp":"8","dwell_time":"10","dev_time":"10","white_light":"420"}' where id = :'w_pt';
 select test.ok('PT surface temperature below 10 °C flagged', test.has_problem(:'w_pt', 'Surface temperature is 8'));
-select test.ok('fluorescent: UV-A below 1000 flagged', test.has_problem(:'w_pt', 'UV-A at surface is 800'));
-select test.ok('fluorescent: white-light rule not applied', not test.has_problem(:'w_pt', 'White light'));
-update public.worksheets set content = content || '{"penetrant_type":"Colour contrast (visible)","surface_temp":"22","white_light":"420"}' where id = :'w_pt';
-select test.ok('visible: white light below 500 lx flagged, UV no longer required',
-  test.has_problem(:'w_pt', 'White light at surface is 420') and not test.has_problem(:'w_pt', 'UV-A'));
-update public.worksheets set content = content || '{"white_light":"780"}' where id = :'w_pt';
+select test.ok('colour contrast: white light below 500 lx flagged', test.has_problem(:'w_pt', 'White light at surface is 420'));
+select test.ok('colour contrast: UV not required', not test.has_problem(:'w_pt', 'UV-A'));
+update public.worksheets set content = content || '{"surface_temp":"22","white_light":"780"}' where id = :'w_pt';
 insert into public.worksheet_consumables (company_id, worksheet_id, consumable_id) values (:'co', :'w_pt', :'c_pen'), (:'co', :'w_pt', :'c_dev_old');
 select test.ok('expired developer batch blocks completion', test.has_problem(:'w_pt', 'DEV-1180 expired'));
 update public.worksheet_consumables set voided_at = now(), void_reason = 'Expired batch — replaced' where consumable_id = :'c_dev_old' and worksheet_id = :'w_pt';

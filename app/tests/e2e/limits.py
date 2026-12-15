@@ -23,14 +23,14 @@ async def main():
         sam = await session(br, 'manager@demo.fieldtrace')
         casey = await session(br, 'casey@demo.fieldtrace')
 
-        await sam.click('nav >> text=Test limits'); await sam.wait_for_selector('table.limits'); await sam.click('role=tab[name="PT inspection"]'); await sam.wait_for_timeout(500)
-        wl = sam.locator('tr:has-text("White light at surface"):has-text("Colour contrast")')
+        await sam.click('nav >> text=Test limits'); await sam.wait_for_selector('table.limits'); await sam.select_option('.pickcard select >> nth=0', 'PT'); await sam.select_option('.pickcard select >> nth=1', 'pt_visible'); await sam.wait_for_timeout(500)
+        wl = sam.locator('tr:has-text("White light at surface")')
         check('default visible white light ≥ 500 lx', '≥ 500' in await wl.inner_text() and 'Default' in await wl.inner_text())
         await wl.locator('text=Change…').click(); await sam.fill('.modal label:has-text("Minimum") >> input', '1000')
         check('no looser warning when tightening', await sam.locator('.modal >> text=looser than the default').count() == 0)
         check('save disabled until a reason is given', await sam.locator('.modal-foot >> button:has-text("Save")').is_disabled())
         await sam.fill('.modal input[placeholder^="e.g. CN-PT"]', 'Client spec WA-QS-11 cl. 4.2'); await sam.click('.modal-foot >> text=Save'); await sam.wait_for_timeout(700)
-        wl = sam.locator('tr:has-text("White light at surface"):has-text("Colour contrast")')
+        wl = sam.locator('tr:has-text("White light at surface")')
         check('company limit shown with the default beside it', '≥ 1000' in await wl.inner_text() and 'Company' in await wl.inner_text() and 'Default: required, ≥ 500' in await wl.inner_text(), await wl.inner_text())
 
         st = sam.locator('tr:has-text("Surface temperature")')
@@ -51,7 +51,6 @@ async def main():
         await sam.click('text=+ From library'); await sam.click('.modal li:has-text("PT — stainless")'); await sam.fill('.modal input', 'Bracket welds'); await sam.click('.modal-foot >> text=Add to pack'); await sam.wait_for_timeout(500)
         await casey.goto(job_url); await casey.wait_for_selector('.pack-item')
         await casey.locator('.pack-item:has-text("Bracket welds") >> text=Start results').click(); await casey.wait_for_selector('text=Details and test conditions'); await casey.wait_for_timeout(500)
-        await casey.select_option('label.field:has(span:text-is("Penetrant system")) >> select', 'Colour contrast (visible)'); await casey.wait_for_timeout(400)
         inp = casey.locator('label.field:has(span:text-is("White light at surface (lx)")) >> input'); await inp.fill('780'); await inp.blur(); await casey.wait_for_timeout(500)
         check('worksheet hint uses the company limit', await casey.locator('text=/Out of range — Required · ≥ 1000/').count() == 1)
         check('company-required field marked and listed', await casey.locator('label.field:has(span:text-is("Excess removal")) >> b.req').count() == 1
@@ -60,10 +59,10 @@ async def main():
         check('55 °C accepted under the company range', 'Surface temperature is' not in await casey.inner_text('.workflow'))
 
         # Back to default
-        await sam.goto(B + '/limits'); await sam.click('role=tab[name="PT inspection"]'); await sam.wait_for_timeout(400)
-        await sam.locator('tr:has-text("White light at surface"):has-text("Colour contrast")').locator('text=Change…').click()
+        await sam.goto(B + '/limits'); await sam.select_option('.pickcard select >> nth=0', 'PT'); await sam.select_option('.pickcard select >> nth=1', 'pt_visible'); await sam.wait_for_timeout(400)
+        await sam.locator('tr:has-text("White light at surface")').locator('text=Change…').click()
         await sam.fill('.modal input[placeholder^="e.g. CN-PT"]', 'Client spec withdrawn'); await sam.click('.modal-foot >> text=Back to default'); await sam.wait_for_timeout(700)
-        check('back to default', 'Default' in await sam.locator('tr:has-text("White light at surface"):has-text("Colour contrast")').inner_text())
+        check('back to default', 'Default' in await sam.locator('tr:has-text("White light at surface")').inner_text())
         await casey.reload(); await casey.wait_for_selector('text=Details and test conditions'); await casey.wait_for_timeout(700)
         check('worksheet back on the default limit (780 lx OK)', await casey.locator('text=/Out of range/').count() == 0)
 

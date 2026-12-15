@@ -5,7 +5,8 @@ import { useSession } from '../lib/session';
 import { useLoad, friendlyError, voidRecord } from '../lib/data';
 import { fmtDate } from '../lib/format';
 import { Badge, ErrorNote, Field, Modal } from '../components/ui';
-import { TEMPLATES, templateFor, templatesFor } from './templates';
+import { TECHNIQUES, templateFor, templatesFor as templatesForMethod, techniqueShort } from './templates';
+import TechniquePicker from './TechniquePicker';
 import { CHANGE_LABEL, PACK_STATUS_LABEL, type LibraryItem, type PackItem } from './types';
 
 // The job pack: what the manager planned, and what changed on site.
@@ -46,7 +47,7 @@ export default function JobPack({ jobId, companyId, onTeam }: { jobId: string; c
           return (
             <li key={it.id} className={`pack-item ${closed ? 'closed' : ''}`}>
               <div className="pack-main">
-                <div><span className="seq">{it.seq}</span> <Badge tone="accent">{it.method_code}</Badge> <strong className={it.status === 'replaced' ? 'strike' : ''}>{it.scope}</strong></div>
+                <div><span className="seq">{it.seq}</span> <Badge tone="accent">{techniqueShort(it.method_code)}</Badge> <span className="sub">{templateFor(it.template).sub}</span> <strong className={it.status === 'replaced' ? 'strike' : ''}>{it.scope}</strong></div>
                 <div className="muted small">{[it.standard, it.procedure, it.acceptance && `Accept: ${it.acceptance}`, it.extent && `Extent: ${it.extent}`].filter(Boolean).join(' · ') || templateFor(it.template).name}</div>
                 {it.change_type && (
                   <div className={`change ${it.manager_reviewed_at ? 'reviewed' : ''}`}>
@@ -92,18 +93,6 @@ function useRun(onDone: () => void) {
   return { busy, err, run };
 }
 
-function MethodTemplate({ method, template, onMethod, onTemplate }: { method: string; template: string; onMethod: (m: string) => void; onTemplate: (t: string) => void }) {
-  const methods = [...new Set(TEMPLATES.map((t) => t.method))];
-  return (
-    <div className="grid2">
-      <Field label="Technique"><select value={method} onChange={(e) => { onMethod(e.target.value); onTemplate(templatesFor(e.target.value)[0]?.key ?? ''); }}>
-        {methods.map((m) => <option key={m}>{m}</option>)}</select></Field>
-      <Field label="Results sheet"><select value={template} onChange={(e) => onTemplate(e.target.value)}>
-        {templatesFor(method).map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}</select></Field>
-    </div>
-  );
-}
-
 function LibraryPicker({ companyId, jobId, onClose, onDone }: { companyId: string; jobId: string; onClose: () => void; onDone: () => void }) {
   const lib = useLoad(() => supabase.from('technique_library').select('*').eq('company_id', companyId).is('voided_at', null).order('method_code').order('name'), [companyId]);
   const [pick, setPick] = useState<LibraryItem | null>(null);
@@ -117,7 +106,7 @@ function LibraryPicker({ companyId, jobId, onClose, onDone }: { companyId: strin
       {((lib.data ?? []) as LibraryItem[]).length === 0 && <p className="muted">Your library is empty. Add your standard set-ups under Admin → Technique library.</p>}
       <ul className="plain picklist">{((lib.data ?? []) as LibraryItem[]).map((l) => (
         <li key={l.id} className={`line ${pick?.id === l.id ? 'picked' : ''}`} onClick={() => setPick(l)}>
-          <span><Badge tone="accent">{l.method_code}</Badge> {l.name}<div className="muted small">{[l.standard, l.procedure, l.acceptance].filter(Boolean).join(' · ')}</div></span>
+          <span><Badge tone="accent">{techniqueShort(l.method_code)}</Badge> {l.name}<div className="muted small">{[l.standard, l.procedure, l.acceptance].filter(Boolean).join(' · ')}</div></span>
           {pick?.id === l.id && <span className="okline-text">✔</span>}
         </li>))}</ul>
       {pick && <Field label="What to test" hint="Item, area or welds — e.g. Spool S-101 butt welds W1–W4"><input autoFocus value={scope} onChange={(e) => setScope(e.target.value)} /></Field>}
@@ -128,7 +117,7 @@ function LibraryPicker({ companyId, jobId, onClose, onDone }: { companyId: strin
 
 function AddTechnique({ companyId, jobId, items, asManager, onClose, onDone }: { companyId: string; jobId: string; items: PackItem[]; asManager: boolean; onClose: () => void; onDone: () => void }) {
   const [method, setMethod] = useState('PT');
-  const [template, setTemplate] = useState('pt_results');
+  const [template, setTemplate] = useState('pt_visible');
   const [f, setF] = useState({ scope: '', standard: '', procedure: '', acceptance: '', extent: '', reason: '', kind: 'supplementary', related: '' });
   const [asPlanned, setAsPlanned] = useState(asManager);
   const r = useRun(onDone);
@@ -149,7 +138,7 @@ function AddTechnique({ companyId, jobId, items, asManager, onClose, onDone }: {
             <option value="">—</option>{items.filter((i) => i.status !== 'replaced').map((i) => <option key={i.id} value={i.id}>{i.seq}. {i.method_code} — {i.scope}</option>)}</select></Field>
         </div>
       )}
-      <MethodTemplate method={method} template={template} onMethod={setMethod} onTemplate={setTemplate} />
+      <TechniquePicker method={method} template={template} onChange={(m, t) => { setMethod(m); setTemplate(t); }} />
       <Field label="What to test"><input autoFocus value={f.scope} onChange={(e) => setF({ ...f, scope: e.target.value })} placeholder="e.g. W2 root — confirm UT indication" /></Field>
       <div className="grid2">
         <Field label="Standard"><input value={f.standard} onChange={(e) => setF({ ...f, standard: e.target.value })} /></Field>
@@ -164,23 +153,30 @@ function AddTechnique({ companyId, jobId, items, asManager, onClose, onDone }: {
 }
 
 function ChangeTechnique({ item, onClose, onDone }: { item: PackItem; onClose: () => void; onDone: () => void }) {
-  const first = TEMPLATES.find((t) => t.method !== item.method_code)!;
-  const [method, setMethod] = useState(first.method);
-  const [template, setTemplate] = useState(first.key);
+  const first = TECHNIQUES.find((t) => t.code !== item.method_code)!.code;
+  const [method, setMethod] = useState(item.method_code === 'MT' ? 'PT' : first);
+  const [template, setTemplate] = useState('');   // '' = same sub-technique as the item, where it exists
   const [procedure, setProcedure] = useState('');
   const [reason, setReason] = useState('');
   const r = useRun(onDone);
   return (
     <Modal title={`Change technique — ${item.method_code}: ${item.scope}`} onClose={onClose}
       footer={<><button className="ghost" onClick={onClose}>Cancel</button><button disabled={r.busy || !reason.trim() || method === item.method_code}
-        onClick={() => r.run(supabase.rpc('pack_change_technique', { p_item: item.id, p_method: method, p_template: template, p_reason: reason, p_procedure: procedure || null }))}>Change technique</button></>}>
+        onClick={() => r.run(supabase.rpc('pack_change_technique', { p_item: item.id, p_method: method, p_template: template || defaultSub(method, item.template), p_reason: reason, p_procedure: procedure || null }))}>Change technique</button></>}>
       <p className="muted">The {item.method_code} line stays in the pack marked “replaced”, so the change is on record. Scope and acceptance criteria carry over.</p>
-      <MethodTemplate method={method} template={template} onMethod={setMethod} onTemplate={setTemplate} />
+      <TechniquePicker method={method} template={template || defaultSub(method, item.template)} onChange={(m, t) => { setMethod(m); setTemplate(t); }} />
       <Field label="Procedure for the new technique"><input value={procedure} onChange={(e) => setProcedure(e.target.value)} placeholder="e.g. CN-PT-001 Rev 2" /></Field>
       <Field label="Reason" hint="Your manager uses this to adjust the quote or follow up with the client."><input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Spool is 316 stainless — non-magnetic, MT not possible" /></Field>
       <ErrorNote msg={r.err} />
     </Modal>
   );
+}
+
+// MT colour contrast → PT colour contrast etc.: keep the same sub-technique where the new technique has it.
+function defaultSub(method: string, from: string) {
+  const fromSub = templateFor(from).sub;
+  const list = templatesForMethod(method);
+  return (list.find((t) => t.sub === fromSub) ?? list[0])?.key ?? '';
 }
 
 function ChangeScope({ item, onClose, onDone }: { item: PackItem; onClose: () => void; onDone: () => void }) {

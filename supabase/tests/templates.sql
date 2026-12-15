@@ -55,6 +55,47 @@ update public.worksheets set content = content || '{"instrument_setup":"Gain 52 
 select test.ok('ET ready with settings recorded', not exists (select 1 from public.worksheet_problems(:'w_et')));
 select public.complete_worksheet(:'w_et') \g /dev/null
 
+-- Fluorescent PT: UV and ambient light, not white light
+:as_sam \g /dev/null
+insert into public.job_pack_items (company_id, job_id, seq, method_code, template, scope) values (:'co', :'job', 0, 'PT', 'pt_fluorescent', 'Stainless brackets') returning id as i_ptf \gset
+insert into public.job_pack_items (company_id, job_id, seq, method_code, template, scope) values (:'co', :'job', 0, 'MT', 'mt_visible', 'CB-1 fillets') returning id as i_mtv \gset
+insert into public.job_pack_items (company_id, job_id, seq, method_code, template, scope) values (:'co', :'job', 0, 'VBOX', 'vacbox', 'TK-104 floor seams') returning id as i_vb \gset
+insert into public.job_pack_items (company_id, job_id, seq, method_code, template, scope) values (:'co', :'job', 0, 'WI', 'wi_qa', 'Fabrication package review') returning id as i_qa \gset
+insert into public.job_pack_items (company_id, job_id, seq, method_code, template, scope) values (:'co', :'job', 0, 'WI', 'wi_welder_qual', 'Welder J. Smith 6G test') returning id as i_wq \gset
+:as_casey \g /dev/null
+select public.start_worksheet(:'i_ptf') as w_ptf \gset
+update public.worksheets set content = content || '{"surface_temp":"20","dwell_time":"10","dev_time":"10","uv_intensity":"800","ambient_light":"35"}' where id = :'w_ptf';
+select test.ok('fluorescent PT: UV-A below 1000 and ambient above 20 flagged',
+  test.has_problem(:'w_ptf', 'UV-A at surface is 800') and test.has_problem(:'w_ptf', 'Ambient visible light is 35'));
+select test.ok('fluorescent PT: white light not asked for', not test.has_problem(:'w_ptf', 'White light'));
+
+-- MT colour contrast: lift test only when using a yoke
+select public.start_worksheet(:'i_mtv') as w_mtv \gset
+update public.worksheets set content = content || '{"magnetisation":"Yoke"}' where id = :'w_mtv';
+select test.ok('MT yoke: lift test required', test.has_problem(:'w_mtv', 'yoke lift test'));
+update public.worksheets set content = content || '{"magnetisation":"Prods"}' where id = :'w_mtv';
+select test.ok('MT prods: lift test not required', not test.has_problem(:'w_mtv', 'yoke lift test'));
+
+-- VACBOX (Casey holds VBOX in the demo data)
+select public.start_worksheet(:'i_vb') as w_vb \gset
+update public.worksheets set content = content || '{"vacuum":"15","dwell_time":"3","solution":"Bubble solution","box":"VB-750-01","surface_temp":"25","white_light":"600"}' where id = :'w_vb';
+select test.ok('VACBOX: vacuum below 21 kPa, hold under 5 s and light under 1000 lx flagged',
+  test.has_problem(:'w_vb', 'Vacuum (partial) is 15') and test.has_problem(:'w_vb', 'Hold time per position is 3') and test.has_problem(:'w_vb', 'White light at surface is 600'));
+select test.ok('VACBOX: solution batch required', test.has_problem(:'w_vb', 'No consumables listed'));
+
+-- Weld inspection: QA review and welder qualification don't need equipment (Sam holds WI)
+:as_sam \g /dev/null
+select public.start_worksheet(:'i_qa') as w_qa \gset
+insert into public.worksheet_rows (company_id, worksheet_id, seq, data) values (:'co', :'w_qa', 1, '{"item":"WPS-012","reference":"AS/NZS 1554.1 cl. 4","finding":"Qualified, PQR attached","result":"Accept"}');
+update public.worksheets set content = content || '{"standard":"Project spec PS-01"}' where id = :'w_qa';
+select test.ok('QA review: no equipment needed, completes', not exists (select 1 from public.worksheet_problems(:'w_qa')));
+select public.complete_worksheet(:'w_qa') \g /dev/null
+select public.start_worksheet(:'i_wq') as w_wq \gset
+select test.ok('welder qualification: welder details required, equipment not',
+  test.has_problem(:'w_wq', 'welder name') and test.has_problem(:'w_wq', 'position') and not test.has_problem(:'w_wq', 'No equipment'));
+:as_casey \g /dev/null
+select test.fails('technician without WI cannot complete weld inspection', format('select public.complete_worksheet(%L)', :'w_wq'), 'Not authorised for WI');
+
 -- One combined report across UT weld, MFL and ET
 insert into public.reports (company_id, job_id, title) values (:'co', :'job', 'CB-1 / TK-104 NDT') returning id as rep \gset
 insert into public.report_sections (company_id, report_id, worksheet_id, seq) values (:'co', :'rep', :'w_utw', 1), (:'co', :'rep', :'w_mfl', 2), (:'co', :'rep', :'w_et', 3);

@@ -22,20 +22,25 @@ const rules = [
 eq(ruleHint(rules, 'surface_temp', { surface_temp: '8' }), { text: 'Required · 10–50 °C', bad: true }, 'temp below range flagged');
 eq(ruleHint(rules, 'white_light', { penetrant_type: 'Fluorescent' }), { text: 'Not needed for this set-up', bad: false }, 'conditional rule off');
 eq(ruleHint(rules, 'uv_intensity', { penetrant_type: 'Fluorescent', uv_intensity: '1200' }).bad, false, 'UV ok');
-// Option values used by database rules must exist in the app templates
 const opt = (t, k) => TEMPLATES.find((x) => x.key === t).fields.find((f) => f.key === k).options;
-eq(opt('pt_results','penetrant_type').includes('Colour contrast (visible)') && opt('pt_results','penetrant_type').includes('Fluorescent') && opt('mt_results','particles').includes('Fluorescent') && opt('mt_results','magnetisation').includes('Yoke'), true, 'rule option values match templates');
+eq(opt('mt_visible','magnetisation').includes('Yoke') && opt('mt_fluorescent','magnetisation').includes('Yoke'), true, 'MT lift-test condition matches an option');
 // Every database rule must point at a real field in its app template (catches drift between SQL and app).
 {
   const { readFileSync, readdirSync } = await import('node:fs');
   const dir = new URL('../../supabase/migrations/', import.meta.url);
   const sql = readdirSync(dir).filter((f) => f.endsWith('.sql')).map((f) => readFileSync(new URL(f, dir), 'utf8')).join('\n');
-  const pairs = [...sql.matchAll(/\(\s*'([a-z_]+_(?:thickness|results|weld|surface|floor))',\s*'([a-z_]+)'/g)].map((m) => [m[1], m[2]]);
-  const missing = pairs.filter(([t, k]) => k !== '_consumables' && !TEMPLATES.find((x) => x.key === t)?.fields.some((f) => f.key === k));
+  const allKeys = [...TEMPLATES.map((t) => t.key), 'mt_results', 'pt_results'].join('|');
+  const pairs = [...sql.matchAll(new RegExp(`\\(\\s*'(${allKeys})',\\s*'([a-z_]+)'`, 'g'))].map((m) => [m[1], m[2]]);
+  const RETIRED = ['mt_results', 'pt_results'];   // voided in migration 11
+  const missing = pairs.filter(([t, k]) => !RETIRED.includes(t) && !k.startsWith('_') && !TEMPLATES.find((x) => x.key === t)?.fields.some((f) => f.key === k));
   eq(missing, [], `all ${pairs.length} database rules match a template field`);
   const tplKeys = TEMPLATES.map((t) => t.key).join('|');
-  const conds = [...sql.matchAll(new RegExp(`\\(\\s*'(${tplKeys})',\\s*'[a-z_]+',\\s*'[^']*',\\s*[^,()]+,\\s*[^,()]+,\\s*[^,()]+,\\s*'([a-z_]+)',\\s*'([^']+)'\\)`, 'g'))];
-  const badOpt = conds.filter(([, t, k, v]) => !TEMPLATES.find((x) => x.key === t)?.fields.find((f) => f.key === k)?.options?.includes(v));
+  const conds = [...sql.matchAll(new RegExp(`\\(\\s*'(${tplKeys})',\\s*'([a-z_]+)',\\s*'[^']*',(?:\\s*(?:true|false),)?\\s*[^,()]+,\\s*[^,()]+,\\s*[^,()]+,\\s*'([a-z_]+)',\\s*'([^']+)'\\)`, 'g'))];
+  const badOpt = conds.filter(([, t]) => !['mt_results', 'pt_results'].includes(t)).filter(([, t, , k, v]) => !TEMPLATES.find((x) => x.key === t)?.fields.find((f) => f.key === k)?.options?.includes(v));
   eq(badOpt.map((m) => m[0]), [], `all ${conds.length} conditional rules use a real option value`);
+  // Every sub-technique has rules, and every results sheet has a result column.
+  const ruled = new Set(pairs.map(([t]) => t));
+  eq(TEMPLATES.filter((t) => !ruled.has(t.key)).map((t) => t.key), [], 'every sub-technique has default rules');
+  eq(TEMPLATES.filter((t) => t.kind === 'results' && !t.columns.some((c) => c.key === 'result')).map((t) => t.key), [], 'every results sheet has a result column');
   for (const key of ['ut_weld', 'et_surface', 'mfl_floor']) eq(!!TEMPLATES.find((t) => t.key === key)?.columns.some((c) => c.key === 'result'), true, `${key} has a result column`);
 }

@@ -166,3 +166,4 @@ input.badinput { border-color: var(--bad); outline-color: var(--bad); }
 .seg { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 6px; }
 @media (max-width: 760px) { .pack-item { flex-direction: column; } .pack-side { align-items: flex-start; flex-direction: row; flex-wrap: wrap; } .inline-add.cons { flex-wrap: wrap; } }
 .tbl.limits td { vertical-align: middle; } .dimrow td { opacity: .65; }
+.sub { color: var(--muted); font-size: 13px; margin-right: 4px; } .pickcard { max-width: 640px; }

@@ -54,7 +54,6 @@ async def main():
 
         await open_job(casey)
         await casey.locator('.pack-item:has-text("Bracket B3") >> text=Start results').click(); await casey.wait_for_selector('text=Details and test conditions'); await casey.wait_for_timeout(400)
-        await casey.select_option('label.field:has(span:text-is("Penetrant system")) >> select', 'Colour contrast (visible)'); await casey.wait_for_timeout(300)
         for k, v in [('Surface temperature (°C)', '23'), ('Penetrant dwell time (min)', '10'), ('Development time (min)', '12'), ('White light at surface (lx)', '820')]:
             await fill(casey, k, v)
         for b in ['PEN-2291', 'REM-0412', 'DEV-1302']: await use(casey, 'Consumables', b)
@@ -109,7 +108,7 @@ async def main():
         # Client copy --------------------------------------------------------------------------------------
         await alex.click('text=Open client copy (PDF)'); await alex.wait_for_selector('.paper'); await alex.wait_for_timeout(500)
         paper = await alex.inner_text('.paper')
-        check('one report with a section per technique', paper.count('Penetrant testing —') == 2 and 'Ultrasonic testing — CB-1 web thickness' in paper, re.findall(r'\d\. .*', paper))
+        check('one report with a section per technique', paper.count('Penetrant testing (colour contrast) —') == 2 and 'Ultrasonic testing (thickness) — CB-1 web thickness' in paper, re.findall(r'\d\. .*', paper))
         check('summary-of-testing table', 'Summary of testing' in paper and '1 reject' in paper and '1 below minimum' in paper)
         check('test conditions recorded (light, temperature, dwell, development)', all(x in paper for x in ['White light at surface', '820 lx', 'Surface temperature', '10 min', '12 min']))
         check('consumable batches listed', 'PEN-2291' in paper and 'DEV-1302' in paper)

@@ -74,14 +74,14 @@ async def main():
               await casey.locator('label.field:has(span:text-is("Procedure")) >> input').input_value() == 'CN-PT-001 Rev 2'
               and 'Table 7.4' in await casey.locator('label.field:has(span:text-is("Acceptance criteria")) >> input').input_value())
         probs = await casey.inner_text('.problems')
-        check('missing items listed before completion', all(x in probs for x in ['penetrant system', 'No consumables listed', 'No results recorded', 'No equipment listed']), probs)
-        await casey.select_option('label.field:has(span:text-is("Penetrant system")) >> select', 'Colour contrast (visible)'); await casey.wait_for_timeout(400)
+        check('missing items listed before completion', all(x in probs for x in ['white light', 'No consumables listed', 'No results recorded', 'No equipment listed']), probs)
+        check('sheet is PT colour contrast (carried over from MT colour contrast)', 'PT — Colour contrast' in await casey.inner_text('.pagehead'))
         await blur_fill(casey, 'Surface temperature (°C)', '22')
         await blur_fill(casey, 'Penetrant dwell time (min)', '10')
         await blur_fill(casey, 'Development time (min)', '10')
         await blur_fill(casey, 'White light at surface (lx)', '300')
         check('low white light flagged as you type', await casey.locator('text=/Out of range — Required · ≥ 500/').count() == 1)
-        check('UV not needed for visible penetrant', await casey.locator('label.field:has(span:text-is("UV-A at surface (µW/cm²)")) >> text=Not needed for this set-up').count() == 1)
+        check('no UV fields on a colour-contrast sheet', await casey.locator('label.field:has(span:text-is("UV-A at surface (µW/cm²)"))').count() == 0)
         await blur_fill(casey, 'White light at surface (lx)', '780')
         check('flag clears when in range', await casey.locator('text=/Out of range/').count() == 0)
 
