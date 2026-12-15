@@ -149,16 +149,28 @@ and each change shows who, when, what changed — and why, once signed.
   certificates for PT/MT consumables), linked to reports by batch.
 - Reference blocks/calibration standards treated as equipment.
 
-## 6. Timesheets
+## 6. Timesheets (built)
 
-- One-tap start/stop: **Travel**, **On site (job)**, **Reporting**, **Break**.
-  Each entry is tied to a job number where relevant.
-- Starting a new activity auto-stops the running one.
-- Admin-defined rate rules: ordinary hours per day/week, OT tiers (e.g. first
-  2 h at 1.5×, then 2×), weekend and public holiday rates, travel rates,
-  separate **charge-out** (client billing) and **pay** (payroll) rates.
-- Manager approval; approved entries locked (edit = reason + audit).
-- Exports for payroll (CSV first; Xero/MYOB later).
+- One-tap activities: **Travel**, **On site**, **Reporting** (need a job),
+  **Standby** (job optional), **Break**, **Admin**, **Training**. Starting one
+  stops the running one; only one timer per person (unique index).
+- Manual entries for missed time; a finish before the start rolls to the next
+  day (night shift). Overlapping time is refused.
+- Week workflow: technician **submits** → manager **approves** or **returns
+  with a reason** (kept in the audit trail). Submitted/approved time is locked;
+  nobody approves their own week. Changes only through `submit_week` /
+  `review_week`.
+- `pay_rules` per company: ordinary hours per weekday, weekday OT first-tier
+  hours and rates, Saturday tiers, Sunday and public holiday rates, whether
+  travel is paid, week start day. `public_holidays` list per company.
+- `timesheet_days()` splits each person's day (company time zone, cut at local
+  midnight, breaks unpaid) into ordinary / OT first / OT after / Saturday /
+  Sunday / public holiday hours.
+- Exports: payroll CSV (per person per day) and job-hours CSV (job / person /
+  activity). Hours by technician and activity show on each job.
+- Still to come: charge-out rates per activity for invoicing (with the
+  Quotes & invoices module), weekly OT thresholds, allowances (LAFHA, meals),
+  Xero/MYOB export.
 
 ## 7. Job packs, worksheets and reports
 
@@ -228,7 +240,7 @@ change-history view per cell.
    simplest), PDF issue, revisions, sign-off, audit trail viewer.
 5. **Setup wizard + vendor provisioning.**
 6. **Equipment & consumables.**
-7. **Timesheets.**
+7. **Timesheets.** ✔
 8. **Raw data worksheets.**
 9. **Quotes & invoices.**
    Audit pack export (alongside reports, before first sale).

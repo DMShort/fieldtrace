@@ -1,3 +1,4 @@
+import JobTime from '../timesheets/JobTime';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -183,6 +184,8 @@ export function JobDetail() {
         <ul className="plain">{((reports.data ?? []) as Report[]).map((x) => (
           <li key={x.id} className="line"><Link to={`/reports/${x.id}`}><span className="jobno">{x.report_number}</span> {x.title}</Link><ReportStatusBadge s={x.status} rev={x.revision} /></li>))}</ul>
       </div>
+
+      <JobTime jobId={j.id} />
 
       <div className="card">
         <h3>History</h3>

@@ -18,6 +18,7 @@ import Library from './reports/Library';
 import Limits from './reports/Limits';
 import Equipment, { EquipmentDetail } from './pages/Equipment';
 import ClientReport from './reports/ClientReport';
+import Timesheets from './timesheets/Timesheets';
 
 function Routed() {
   const { session, loading, current, hasRole } = useSession();
@@ -42,7 +43,7 @@ function Routed() {
         <Route path="reports/:id" element={<ReportPage />} />
         <Route path="worksheets/:id" element={<WorksheetEditor />} />
         <Route path="raw-data" element={<ModuleGate module="raw_data" title="Raw data"><Placeholder title="Raw data" /></ModuleGate>} />
-        <Route path="timesheets" element={<ModuleGate module="timesheets" title="Timesheets"><Placeholder title="Timesheets" /></ModuleGate>} />
+        <Route path="timesheets" element={<ModuleGate module="timesheets" title="Timesheets"><Timesheets /></ModuleGate>} />
         <Route path="commercial" element={<ModuleGate module="commercial" title="Quotes & invoices"><Placeholder title="Quotes & invoices" /></ModuleGate>} />
         <Route path="equipment" element={<ModuleGate module="equipment" title="Equipment"><Equipment /></ModuleGate>} />
         <Route path="equipment/:id" element={<ModuleGate module="equipment" title="Equipment"><EquipmentDetail /></ModuleGate>} />
