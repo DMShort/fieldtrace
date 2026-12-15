@@ -33,6 +33,10 @@ begin
     (co, t1,  'ISO 9712 (AINDT)', 'PT', 2, 'Multi-sector', 'AU-2-2203', current_date - 1900, current_date - 10),
     (co, t2,  'ISO 9712 (AINDT)', 'UT', 2, 'Welds',        'AU-2-3301', current_date - 300, current_date + 1500),
     (co, t2,  'ISO 9712 (AINDT)', 'ET', 2, 'Tubes',        'AU-2-3302', current_date - 300, current_date + 1500),
+    (co, t2,  'ISO 9712 (AINDT)', 'MT', 2, 'Multi-sector', 'AU-2-3304', current_date - 300, current_date + 1500),
+    (co, t2,  'ISO 9712 (AINDT)', 'PT', 2, 'Multi-sector', 'AU-2-3303', current_date - 300, current_date + 1500),
+    (co, mgr, 'ISO 9712 (AINDT)', 'PT', 3, 'Multi-sector', 'AU-3-1003', current_date - 700, current_date + 1100),
+    (co, mgr, 'ISO 9712 (AINDT)', 'VT', 2, 'Welds',        'AU-2-1004', current_date - 700, current_date + 1100),
     (co, t3,  'PCN',              'MT', 2, 'Welds',        'PCN-77881', current_date - 400, current_date + 1400),
     (co, t3,  'PCN',              'PT', 2, 'Welds',        'PCN-77882', current_date - 400, current_date + 1400);
 
@@ -71,6 +75,17 @@ begin
     (co, e1, current_date - 120, current_date + 245, 'Perth Cal Lab', 'PCL-55120'),
     (co, e2, current_date - 340, current_date + 20, 'Perth Cal Lab', 'PCL-54011'),
     (co, e3, current_date - 400, current_date - 35, 'Perth Cal Lab', 'PCL-52987');
+  insert into public.consumables (company_id, product, manufacturer, method_codes, batch_no, expires_on) values
+    (co, 'Red visible penetrant', 'Example Chem', '{PT}', 'PEN-2291', current_date + 300),
+    (co, 'Solvent remover', 'Example Chem', '{PT}', 'REM-0412', current_date + 420),
+    (co, 'Non-aqueous developer', 'Example Chem', '{PT}', 'DEV-1302', current_date + 200),
+    (co, 'Non-aqueous developer', 'Example Chem', '{PT}', 'DEV-1180', current_date - 5),
+    (co, 'Black magnetic ink', 'Example Chem', '{MT}', 'MI-7731', current_date + 380),
+    (co, 'White contrast paint', 'Example Chem', '{MT}', 'WCP-2210', current_date + 380);
+  insert into public.equipment (company_id, category, make, model, serial_no, asset_no, method_codes)
+    values (co, 'Light meter', 'Example Instruments', 'LM-2', 'LM2-7781', 'CN-020', '{MT,PT,VT}');
+  insert into public.calibrations (company_id, equipment_id, calibrated_on, due_on, provider, cert_number)
+    select co, id, current_date - 60, current_date + 300, 'Perth Cal Lab', 'PCL-56001' from public.equipment where serial_no = 'LM2-7781' and company_id = co;
   insert into public.equipment_assignments (company_id, equipment_id, member_id) values (co, e1, t2), (co, e2, t2), (co, e3, t3);
 
   insert into public.jobs (company_id, client_id, site_id, client_po, title, scope, status, planned_start, planned_end, lead_member_id)

@@ -7,6 +7,7 @@ import { fmtDate, fmtDateTime } from '../lib/format';
 import { Badge, Empty, ErrorNote, Field, Modal, PageHeader, VoidButton } from '../components/ui';
 import { StatusBadge } from './Clients';
 import { NewReport, ReportStatusBadge } from '../reports/Reports';
+import JobPack from '../reports/JobPack';
 import type { Report } from '../reports/types';
 
 const OPEN: JobStatus[] = ['quoted', 'scheduled', 'in_progress', 'reporting', 'review'];
@@ -119,7 +120,7 @@ export function JobDetail() {
   const [modal, setModal] = useState<null | 'edit' | 'team' | 'report'>(null);
   const job = useLoad(() => supabase.from('jobs').select('*, client:clients(name, requires_voc), site:sites(name, address, requires_voc), lead:company_members!lead_member_id(full_name)').eq('id', id!).maybeSingle(), [id]);
   const team = useLoad(() => supabase.from('job_members').select('id, member_id, voided_at, member:company_members!member_id(full_name)').eq('job_id', id!).is('voided_at', null), [id]);
-  const reports = useLoad(() => supabase.from('reports').select('id, report_number, title, method_code, status, revision').eq('job_id', id!).is('voided_at', null).order('report_number'), [id]);
+  const reports = useLoad(() => supabase.from('reports').select('id, report_number, title, status, revision').eq('job_id', id!).is('voided_at', null).order('report_number'), [id]);
   const history = useLoad(() => supabase.from('audit_entries').select('id, table_name, action, changed_fields, reason, at, user_name, new_row, old_row').eq('record_id', id!).order('id', { ascending: false }), [id]);
   const j = job.data as (Job & { client: { name: string; requires_voc: boolean } | null; site: { name: string; address: string | null; requires_voc: boolean | null } | null }) | null;
   if (job.loading && !j) return <p className="muted">Loading…</p>;
@@ -174,12 +175,13 @@ export function JobDetail() {
         </div>
       </div>
 
+      <JobPack jobId={j.id} companyId={cid} onTeam={((team.data ?? []) as TeamRow[]).some((t) => t.member_id === current!.id)} />
+
       <div className="card">
         <div className="pagehead"><h3>Reports</h3><button className="ghost small" onClick={() => setModal('report')}>+ New report</button></div>
-        {((reports.data ?? []) as Report[]).length === 0 && <p className="muted">No reports for this job yet.</p>}
+        {((reports.data ?? []) as Report[]).length === 0 && <p className="muted">No reports yet. Once results are completed, create one combined report (or one per technique).</p>}
         <ul className="plain">{((reports.data ?? []) as Report[]).map((x) => (
           <li key={x.id} className="line"><Link to={`/reports/${x.id}`}><span className="jobno">{x.report_number}</span> {x.title}</Link><ReportStatusBadge s={x.status} rev={x.revision} /></li>))}</ul>
-        <p className="muted small">Raw data, timesheets, quotes and invoices for {j.job_number} will appear here as those modules are built.</p>
       </div>
 
       <div className="card">
@@ -196,7 +198,7 @@ export function JobDetail() {
       </div>
 
       {modal === 'edit' && <JobForm cid={cid} job={j} onClose={() => setModal(null)} onSaved={() => { setModal(null); reloadAll(); }} />}
-      {modal === 'report' && <NewReport jobId={j.id} companyId={cid} onClose={() => setModal(null)} />}
+      {modal === 'report' && <NewReport jobId={j.id} companyId={cid} jobTitle={j.title} onClose={() => { setModal(null); reports.reload(); }} />}
       {modal === 'team' && <AddTeam cid={cid} jobId={j.id} existing={((team.data ?? []) as TeamRow[]).map((t) => t.member_id)} onClose={() => setModal(null)} onSaved={() => { setModal(null); team.reload(); }} />}
     </section>
   );

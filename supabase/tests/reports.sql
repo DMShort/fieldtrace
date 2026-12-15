@@ -36,11 +36,8 @@ select id as sam from public.company_members where invite_email = 'manager@demo.
 select id as e_tg from public.equipment where serial_no = 'TG5-40912' \gset
 select id as e_yoke from public.equipment where serial_no = 'Y7-2231' \gset
 select c.id as client, s.id as site from public.clients c join public.sites s on s.client_id = c.id where c.name = 'Harbour Fabrication' \gset
-insert into public.qualifications (company_id, member_id, scheme, method_code, level, cert_number, expires_on)
-  values (:'co', :'casey', 'ISO 9712 (AINDT)', 'PT', 2, 'AU-2-3303', current_date + 900);
-insert into public.consumables (company_id, product, manufacturer, method_codes, batch_no, expires_on) values
-  (:'co', 'Red visible penetrant', 'Example Chem', '{PT}', 'PEN-2291', current_date + 300),
-  (:'co', 'Developer (non-aqueous)', 'Example Chem', '{PT}', 'DEV-1180', current_date - 5);
+-- Demo data gives Casey PT; take Sam's PT away for now to test reviewer qualification checks.
+update public.qualifications set voided_at = now(), void_reason = 'test setup' where member_id = :'sam' and method_code = 'PT';
 select id as c_pen from public.consumables where batch_no = 'PEN-2291' \gset
 select id as c_dev_old from public.consumables where batch_no = 'DEV-1180' \gset
 insert into public.jobs (company_id, client_id, site_id, title, status) values (:'co', :'client', :'site', 'Spool S-101 fabrication NDT', 'in_progress') returning id as job \gset

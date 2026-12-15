@@ -1,6 +1,7 @@
-// Report templates. Each template lists its header fields; the readings grid
-// and summary come from the template's `kind`. Add a template here to add a
-// report type — no database change needed (content is stored as JSON).
+// Worksheet templates. Each template lists its header fields (including the
+// test variables NATA-style raw data needs) and the columns of its results grid.
+// Required fields and limits are checked by the database (table template_rules);
+// option values used in conditional rules must match exactly.
 
 export interface TemplateField {
   key: string;
@@ -10,46 +11,127 @@ export interface TemplateField {
   options?: string[];
   placeholder?: string;
   wide?: boolean;
-  section: string;
+  section: 'Item' | 'Technique' | 'Test conditions' | 'Results';
 }
 
-export interface ReportTemplate {
+export interface GridColumn {
+  key: string;
+  label: string;
+  type?: 'text' | 'number' | 'select';
+  options?: string[];
+  width?: string;
+}
+
+export interface WorksheetTemplate {
   key: string;
   name: string;
   method: string;
-  kind: 'thickness';
+  kind: 'thickness' | 'results';
   fields: TemplateField[];
+  columns: GridColumn[];
 }
 
-export const TEMPLATES: ReportTemplate[] = [
+const VISIBLE = 'Colour contrast (visible)';
+const FLUOR = 'Fluorescent';
+const RESULT = ['Accept', 'Reject', 'Not tested'];
+
+const common = (method: string): TemplateField[] => [
+  { section: 'Technique', key: 'standard', label: 'Standard' },
+  { section: 'Technique', key: 'procedure', label: 'Procedure' },
+  { section: 'Technique', key: 'acceptance', label: 'Acceptance criteria', wide: true },
+  { section: 'Technique', key: 'extent', label: 'Extent of testing' },
+  { section: 'Technique', key: 'test_date', label: 'Date of test', type: 'date' },
+  { section: 'Item', key: 'drawing_ref', label: 'Drawing / tag ref.' },
+  { section: 'Item', key: 'material', label: 'Material', placeholder: method === 'PT' ? 'e.g. 316L stainless' : 'e.g. Carbon steel' },
+  { section: 'Item', key: 'surface', label: 'Surface condition', type: 'select', options: ['As welded', 'Ground / dressed', 'Painted', 'Blast cleaned', 'Machined'] },
+];
+
+const lightFields: TemplateField[] = [
+  { section: 'Test conditions', key: 'white_light', label: 'White light at surface', type: 'number', unit: 'lx', placeholder: 'if colour contrast' },
+  { section: 'Test conditions', key: 'uv_intensity', label: 'UV-A at surface', type: 'number', unit: 'µW/cm²', placeholder: 'if fluorescent' },
+  { section: 'Test conditions', key: 'ambient_light', label: 'Ambient visible light', type: 'number', unit: 'lx', placeholder: 'if fluorescent' },
+];
+
+const resultsColumns: GridColumn[] = [
+  { key: 'item', label: 'Item / weld ID', width: '15%' },
+  { key: 'location', label: 'Location / extent', width: '17%' },
+  { key: 'indication', label: 'Indication', type: 'select', options: ['None', 'Linear', 'Rounded', 'Aligned', 'Other'], width: '13%' },
+  { key: 'size', label: 'Size (mm)', type: 'number', width: '10%' },
+  { key: 'result', label: 'Result', type: 'select', options: RESULT, width: '13%' },
+  { key: 'comment', label: 'Comment' },
+];
+
+export const TEMPLATES: WorksheetTemplate[] = [
   {
-    key: 'ut_thickness',
-    name: 'UT thickness survey',
-    method: 'UT',
-    kind: 'thickness',
+    key: 'ut_thickness', name: 'UT thickness survey', method: 'UT', kind: 'thickness',
     fields: [
-      { section: 'Item', key: 'component', label: 'Component / item', placeholder: 'e.g. Digester 3 shell, course 2' },
-      { section: 'Item', key: 'area', label: 'Area / location', placeholder: 'e.g. East side, 2–4 m elevation' },
-      { section: 'Item', key: 'drawing_ref', label: 'Drawing / tag ref.' },
-      { section: 'Item', key: 'material', label: 'Material', placeholder: 'e.g. Carbon steel A516-70' },
+      ...common('UT'),
       { section: 'Item', key: 'nominal', label: 'Nominal thickness', type: 'number', unit: 'mm' },
       { section: 'Item', key: 'min_allowed', label: 'Minimum allowable', type: 'number', unit: 'mm' },
-      { section: 'Technique', key: 'procedure', label: 'Procedure', placeholder: 'e.g. CN-UT-002 Rev 3' },
-      { section: 'Technique', key: 'acceptance', label: 'Acceptance criteria', placeholder: 'e.g. Client spec / min allowable above' },
-      { section: 'Technique', key: 'test_date', label: 'Date of test', type: 'date' },
-      { section: 'Technique', key: 'surface', label: 'Surface condition', type: 'select', options: ['Painted', 'Bare / ground', 'Coated — through-coat mode', 'Scale removed', 'Corroded'] },
-      { section: 'Technique', key: 'temperature', label: 'Surface temperature', type: 'number', unit: '°C' },
-      { section: 'Technique', key: 'couplant', label: 'Couplant', placeholder: 'e.g. Glycerine gel' },
-      { section: 'Technique', key: 'probe', label: 'Probe', placeholder: 'e.g. Dual 5 MHz 10 mm' },
-      { section: 'Technique', key: 'cal_block', label: 'Calibration / reference block', placeholder: 'e.g. 5-step block CN-RB-03' },
-      { section: 'Technique', key: 'velocity', label: 'Velocity', type: 'number', unit: 'm/s' },
-      { section: 'Results', key: 'summary', label: 'Summary / results', type: 'textarea', wide: true },
-      { section: 'Results', key: 'limitations', label: 'Limitations', type: 'textarea', wide: true, placeholder: 'e.g. No access to A3 due to scaffold' },
+      { section: 'Test conditions', key: 'temperature', label: 'Surface temperature', type: 'number', unit: '°C' },
+      { section: 'Test conditions', key: 'couplant', label: 'Couplant', placeholder: 'e.g. Glycerine gel' },
+      { section: 'Test conditions', key: 'probe', label: 'Probe', placeholder: 'e.g. Dual 5 MHz 10 mm' },
+      { section: 'Test conditions', key: 'cal_block', label: 'Calibration / reference block', placeholder: 'e.g. 5-step block CN-RB-03' },
+      { section: 'Test conditions', key: 'velocity', label: 'Velocity', type: 'number', unit: 'm/s' },
+      { section: 'Test conditions', key: 'cal_check', label: 'Calibration check before / after', placeholder: 'e.g. 3.00 / 10.00 mm OK before and after', wide: true },
+      { section: 'Results', key: 'summary', label: 'Results summary', type: 'textarea', wide: true },
+      { section: 'Results', key: 'limitations', label: 'Limitations', type: 'textarea', wide: true, placeholder: 'e.g. No access to P3 — clamp' },
     ],
+    columns: [
+      { key: 'location', label: 'Location' },
+      { key: 'value', label: 'Reading (mm)', type: 'number' },
+      { key: 'comment', label: 'Comment' },
+    ],
+  },
+  {
+    key: 'mt_results', name: 'MT inspection', method: 'MT', kind: 'results',
+    fields: [
+      ...common('MT'),
+      { section: 'Test conditions', key: 'magnetisation', label: 'Magnetisation technique', type: 'select', options: ['Yoke', 'Prods', 'Permanent magnet', 'Coil', 'Current flow (bench)'] },
+      { section: 'Test conditions', key: 'current', label: 'Current type', type: 'select', options: ['AC', 'HWDC', 'FWDC', 'DC', 'Permanent'] },
+      { section: 'Test conditions', key: 'lift_test', label: 'Yoke lift test', placeholder: 'e.g. 4.5 kg AC — pass' },
+      { section: 'Test conditions', key: 'field_check', label: 'Field indicator / strength check', placeholder: 'e.g. Flux indicator — clear indication' },
+      { section: 'Test conditions', key: 'particles', label: 'Detection media', type: 'select', options: [VISIBLE, FLUOR] },
+      { section: 'Test conditions', key: 'background', label: 'Contrast background', placeholder: 'e.g. White contrast paint' },
+      { section: 'Test conditions', key: 'surface_temp', label: 'Surface temperature', type: 'number', unit: '°C' },
+      ...lightFields,
+      { section: 'Test conditions', key: 'demag', label: 'Demagnetisation', placeholder: 'e.g. Not required / done' },
+      { section: 'Results', key: 'summary', label: 'Results summary', type: 'textarea', wide: true },
+      { section: 'Results', key: 'limitations', label: 'Limitations', type: 'textarea', wide: true },
+    ],
+    columns: resultsColumns,
+  },
+  {
+    key: 'pt_results', name: 'PT inspection', method: 'PT', kind: 'results',
+    fields: [
+      ...common('PT'),
+      { section: 'Test conditions', key: 'penetrant_type', label: 'Penetrant system', type: 'select', options: [VISIBLE, FLUOR] },
+      { section: 'Test conditions', key: 'removal', label: 'Excess removal', type: 'select', options: ['Solvent', 'Water washable', 'Post-emulsifiable'] },
+      { section: 'Test conditions', key: 'surface_temp', label: 'Surface temperature', type: 'number', unit: '°C' },
+      { section: 'Test conditions', key: 'dwell_time', label: 'Penetrant dwell time', type: 'number', unit: 'min' },
+      { section: 'Test conditions', key: 'dev_time', label: 'Development time', type: 'number', unit: 'min' },
+      ...lightFields,
+      { section: 'Results', key: 'summary', label: 'Results summary', type: 'textarea', wide: true },
+      { section: 'Results', key: 'limitations', label: 'Limitations', type: 'textarea', wide: true },
+    ],
+    columns: resultsColumns,
+  },
+  {
+    key: 'vt_results', name: 'Visual inspection', method: 'VT', kind: 'results',
+    fields: [
+      ...common('VT'),
+      { section: 'Test conditions', key: 'access', label: 'Viewing access', type: 'select', options: ['Direct', 'Remote (camera / borescope)', 'Mirror'] },
+      { section: 'Test conditions', key: 'white_light', label: 'Light at surface', type: 'number', unit: 'lx' },
+      { section: 'Test conditions', key: 'aids', label: 'Aids used', placeholder: 'e.g. Weld gauge, torch, 5× magnifier' },
+      { section: 'Results', key: 'summary', label: 'Results summary', type: 'textarea', wide: true },
+      { section: 'Results', key: 'limitations', label: 'Limitations', type: 'textarea', wide: true },
+    ],
+    columns: resultsColumns,
   },
 ];
 
 export const templateFor = (key: string) => TEMPLATES.find((t) => t.key === key) ?? TEMPLATES[0];
+export const templatesFor = (method: string) => TEMPLATES.filter((t) => t.method === method);
 
 export type ReadingStatus = 'ok' | 'below_nominal' | 'below_min' | 'none';
 
@@ -82,11 +164,23 @@ export function parsePaste(text: string): { location: string | null; value: numb
   });
 }
 
-// "A1" + 3 → A1, A2, A3 ; "TML-07" → TML-07, TML-08 …
+// "A1" + 3 → A1, A2, A3 ; "TML-07" → TML-08 …
 export function nextLocations(last: string | null, count: number): string[] {
   const m = (last ?? '').match(/^(.*?)(\d+)$/);
   const prefix = m ? m[1] : last ? `${last}-` : 'P';
   const start = m ? Number(m[2]) + 1 : 1;
   const width = m ? m[2].length : 1;
   return Array.from({ length: count }, (_, i) => `${prefix}${String(start + i).padStart(width, '0')}`);
+}
+
+// Mirrors the database rule check so technicians see limits as they type.
+export interface TemplateRule { template: string; key: string; label: string; required: boolean; min_value: number | null; max_value: number | null; unit: string | null; when_key: string | null; when_value: string | null }
+export function ruleHint(rules: TemplateRule[], key: string, content: Record<string, unknown>): { text: string; bad: boolean } | null {
+  const r = rules.find((x) => x.key === key && (!x.when_key || content[x.when_key] === x.when_value));
+  if (!r) return rules.some((x) => x.key === key) ? { text: 'Not needed for this set-up', bad: false } : null;
+  const lim = r.min_value != null && r.max_value != null ? `${r.min_value}–${r.max_value} ${r.unit ?? ''}`
+    : r.min_value != null ? `≥ ${r.min_value} ${r.unit ?? ''}` : r.max_value != null ? `≤ ${r.max_value} ${r.unit ?? ''}` : '';
+  const v = num(content[key]);
+  const bad = v !== null && ((r.min_value != null && v < Number(r.min_value)) || (r.max_value != null && v > Number(r.max_value)));
+  return { text: [r.required ? 'Required' : '', lim.trim()].filter(Boolean).join(' · '), bad };
 }

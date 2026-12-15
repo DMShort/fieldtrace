@@ -6,6 +6,8 @@ import { daysUntil, fmtDate, today } from '../lib/format';
 import { Badge, Empty, ExpiryBadge, PageHeader } from '../components/ui';
 import { StatusBadge } from './Clients';
 
+import { CHANGE_LABEL, type ChangeType } from '../reports/types';
+interface PackChange { id: string; job_id: string; job_number: string; method_code: string; scope: string; change_type: ChangeType; change_reason: string; changed_at: string; changed_by_name: string | null; related_method: string | null }
 interface Expiring { company_id: string; member_id: string; kind: string; label: string; expires_on: string }
 
 export default function Dashboard() {
@@ -20,6 +22,7 @@ export default function Dashboard() {
     ? supabase.from('equipment_status_now').select('id, category, serial_no, asset_no, cal_due_on, cal_status, usable').eq('company_id', cid).is('voided_at', null).neq('cal_status', 'current')
     : Promise.resolve({ data: [], error: null }), [cid, hasModule('equipment')]);
 
+  const changes = useLoad(() => supabase.from('pack_changes_to_review').select('*').eq('company_id', cid).order('changed_at', { ascending: false }), [cid]);
   const names = new Map(((people.data ?? []) as { id: string; full_name: string; active: boolean }[]).map((p) => [p.id, p]));
   const latest = new Map<string, Expiring>();
   for (const e of (expiring.data ?? []) as Expiring[]) {
@@ -42,6 +45,18 @@ export default function Dashboard() {
         <Link to="/jobs" className="stat card"><b>{byStatus('reporting').length + byStatus('review').length}</b><span>Reporting / review</span></Link>
         <Link to="/people" className="stat card"><b className={exp.some((e) => daysUntil(e.expires_on)! < 0) ? 'bad' : exp.length ? 'amber' : ''}>{exp.length}</b><span>Expired or due in 60 days</span></Link>
       </div>
+
+      {((changes.data ?? []) as PackChange[]).length > 0 && (
+        <div className="card attention">
+          <h3>Job pack changes from site <Badge tone="amber">{(changes.data as PackChange[]).length} to review</Badge></h3>
+          <p className="muted small">Technicians changed what was planned. Check the quote or follow up with the client, then mark each as reviewed on the job.</p>
+          <ul className="plain">{((changes.data ?? []) as PackChange[]).map((c) => (
+            <li key={c.id} className="line">
+              <span><Link to={`/jobs/${c.job_id}`}><span className="jobno">{c.job_number}</span></Link> <strong>{CHANGE_LABEL[c.change_type]}{c.change_type === 'technique_change' && c.related_method && ` ${c.related_method} → ${c.method_code}`}</strong>{c.change_type !== 'technique_change' && ` · ${c.method_code}`} — {c.scope}
+                <div className="muted small">“{c.change_reason}” — {c.changed_by_name}, {fmtDate(c.changed_at)}</div></span>
+            </li>))}</ul>
+        </div>
+      )}
 
       <div className="grid2">
         <div className="card">

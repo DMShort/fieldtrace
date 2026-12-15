@@ -1,0 +1,404 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
+import { useSession } from '../lib/session';
+import { useLoad, friendlyError, voidRecord } from '../lib/data';
+import { fmtDate, fmtDateTime } from '../lib/format';
+import { Badge, Empty, ErrorNote, Field, Modal, PageHeader } from '../components/ui';
+import { nextLocations, num, parsePaste, readingStatus, ruleHint, templateFor, type TemplateRule, type WorksheetTemplate } from './templates';
+import type { Row, Worksheet, WsConsumable, WsEquipment } from './types';
+
+// Results for one job-pack item, filled in on site.
+export default function WorksheetEditor() {
+  const { id } = useParams();
+  const ws = useLoad(() => supabase.from('worksheets')
+    .select('*, job:jobs(job_number, title, client:clients(name), site:sites(name)), item:job_pack_items(scope, seq), technician:company_members!technician_id(full_name)')
+    .eq('id', id!).maybeSingle(), [id]);
+  const rows = useLoad(() => supabase.from('worksheet_rows').select('id, seq, data, voided_at').eq('worksheet_id', id!).is('voided_at', null).order('seq'), [id]);
+  const eq = useLoad(() => supabase.from('worksheet_equipment').select('*, equipment:equipment(category, make, model, serial_no, asset_no)').eq('worksheet_id', id!).is('voided_at', null).order('created_at'), [id]);
+  const cons = useLoad(() => supabase.from('worksheet_consumables').select('*, consumable:consumables(product, manufacturer, batch_no, expires_on)').eq('worksheet_id', id!).is('voided_at', null).order('created_at'), [id]);
+  const w = ws.data as Worksheet | null;
+  const rules = useLoad(() => w ? supabase.from('template_rules').select('*').eq('template', w.template).is('voided_at', null) : Promise.resolve({ data: [], error: null }), [w?.template]);
+  const [tick, setTick] = useState(0);
+  if (ws.loading && !w) return <p className="muted">Loading…</p>;
+  if (!w) return <Empty>Worksheet not found. <Link to="/jobs">Back to jobs</Link></Empty>;
+  const t = templateFor(w.template);
+  const locked = !!w.locked_at || !!w.voided_at;
+  const changed = () => setTick((x) => x + 1);
+
+  return (
+    <section className="report-editor">
+      <p className="crumbs"><Link to="/jobs">Jobs</Link> › <Link to={`/jobs/${w.job_id}`}>{w.job?.job_number}</Link> ›</p>
+      <PageHeader title={`${w.method_code} — ${w.item?.scope ?? ''}`}
+        sub={<>{t.name} · {w.job?.client?.name}{w.job?.site && ` · ${w.job.site.name}`} {w.status === 'completed' ? <Badge tone="ok">Completed</Badge> : <Badge>Draft</Badge>}</>} />
+      <Complete ws={w} tick={tick} onChange={() => { ws.reload(); changed(); }} />
+      <Header ws={w} template={t} rules={(rules.data ?? []) as TemplateRule[]} locked={locked} onSaved={() => { ws.reload(); changed(); }} />
+      <EquipmentPanel ws={w} rows={(eq.data ?? []) as WsEquipment[]} locked={locked} onChange={() => { eq.reload(); changed(); }} />
+      <ConsumablesPanel ws={w} rows={(cons.data ?? []) as WsConsumable[]} locked={locked} required={((rules.data ?? []) as TemplateRule[]).some((r) => r.key === '_consumables')} onChange={() => { cons.reload(); changed(); }} />
+      {t.kind === 'thickness'
+        ? <ThicknessGrid ws={w} rows={(rows.data ?? []) as Row[]} locked={locked} onChange={() => { rows.reload(); changed(); }} />
+        : <ResultsGrid ws={w} template={t} rows={(rows.data ?? []) as Row[]} locked={locked} onChange={() => { rows.reload(); changed(); }} />}
+    </section>
+  );
+}
+
+// Complete / reopen ------------------------------------------------------------------------
+
+function Complete({ ws, tick, onChange }: { ws: Worksheet; tick: number; onChange: () => void }) {
+  const { current, hasRole } = useSession();
+  const [problems, setProblems] = useState<string[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [reopen, setReopen] = useState(false);
+  const [reason, setReason] = useState('');
+  useEffect(() => {
+    if (ws.status !== 'draft') { setProblems(null); return; }
+    supabase.rpc('worksheet_problems', { p_ws: ws.id }).then(({ data, error }) => {
+      if (error) setErr(error.message); else setProblems(((data ?? []) as { problem: string }[]).map((x) => x.problem));
+    });
+  }, [ws.id, ws.status, tick]);
+  async function call(fn: string, args: Record<string, unknown>) {
+    setErr(null);
+    const { error } = await supabase.rpc(fn, args);
+    if (error) setErr(friendlyError(error.message)); else { setReopen(false); setReason(''); onChange(); }
+  }
+  const canReopen = ws.technician_id === current!.id || hasRole('admin', 'manager', 'reviewer');
+  return (
+    <div className={`card workflow ${ws.status === 'completed' ? 'wf-issued' : ''}`}>
+      {ws.status === 'draft' ? (
+        <>
+          {problems === null ? <p className="muted">Checking…</p> : problems.length ? (
+            <><p><strong>Before you can complete these results:</strong></p><ul className="problems">{problems.map((p) => <li key={p}>{p}</li>)}</ul></>
+          ) : <p className="okline-text">✔ Everything's recorded. Completing locks these results under your name.</p>}
+          <button disabled={!problems || problems.length > 0} onClick={() => call('complete_worksheet', { p_ws: ws.id })}>Complete results</button>
+        </>
+      ) : (
+        <>
+          <p>Completed by <strong>{ws.technician?.full_name}</strong> {fmtDateTime(ws.completed_at)} — locked.</p>
+          {canReopen && <button className="ghost" onClick={() => setReopen(true)}>Reopen…</button>}
+        </>
+      )}
+      <ErrorNote msg={err} />
+      {reopen && (
+        <Modal title="Reopen results" onClose={() => setReopen(false)}
+          footer={<><button className="ghost" onClick={() => setReopen(false)}>Cancel</button><button disabled={!reason.trim()} onClick={() => call('reopen_worksheet', { p_ws: ws.id, p_reason: reason })}>Reopen</button></>}>
+          <p className="muted">The reason goes in the audit trail. If these results are in a report that's been submitted or issued, that report has to be returned or revised first.</p>
+          <Field label="Reason"><input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Add re-test of W2 after repair" /></Field>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// Header and test conditions ----------------------------------------------------------------
+
+function Header({ ws, template, rules, locked, onSaved }: { ws: Worksheet; template: WorksheetTemplate; rules: TemplateRule[]; locked: boolean; onSaved: () => void }) {
+  const [c, setC] = useState<Record<string, unknown>>(ws.content ?? {});
+  const [err, setErr] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  useEffect(() => { setC(ws.content ?? {}); }, [ws.id, ws.updated_at]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sections = ['Technique', 'Item', 'Test conditions', 'Results'] as const;
+
+  async function save(next: Record<string, unknown>) {
+    if (locked || JSON.stringify(next) === JSON.stringify(ws.content)) return;
+    const { error } = await supabase.from('worksheets').update({ content: next }).eq('id', ws.id);
+    if (error) setErr(friendlyError(error.message)); else { setErr(null); setSaved(new Date().toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' })); onSaved(); }
+  }
+  const set = (k: string, v: unknown) => setC((x) => ({ ...x, [k]: v }));
+
+  return (
+    <div className="card">
+      <div className="pagehead"><h3>Details and test conditions</h3>{saved && <span className="muted small">Saved {saved}</span>}</div>
+      {sections.map((s) => {
+        const fields = template.fields.filter((f) => f.section === s);
+        if (!fields.length) return null;
+        return (
+          <fieldset key={s} className="fs">
+            <legend>{s}</legend>
+            <div className="grid3">
+              {fields.map((f) => {
+                const v = c[f.key] ?? '';
+                const hint = ruleHint(rules, f.key, c);
+                const label = f.unit ? `${f.label} (${f.unit})` : f.label;
+                return (
+                  <div key={f.key} className={`${f.wide ? 'span3' : ''} ${hint?.text === 'Not needed for this set-up' ? 'dim' : ''}`}>
+                    <label className="field"><span>{label}{hint?.text.startsWith('Required') && <b className="req"> *</b>}</span>
+                      {f.type === 'textarea' ? <textarea rows={3} value={String(v)} disabled={locked} placeholder={f.placeholder} onChange={(e) => set(f.key, e.target.value)} onBlur={() => save(c)} />
+                        : f.type === 'select' ? <select value={String(v)} disabled={locked} onChange={(e) => { const n = { ...c, [f.key]: e.target.value }; setC(n); save(n); }}>
+                            <option value="">—</option>{f.options!.map((o) => <option key={o}>{o}</option>)}</select>
+                        : <input type={f.type === 'date' ? 'date' : 'text'} inputMode={f.type === 'number' ? 'decimal' : undefined} value={String(v)} disabled={locked}
+                            placeholder={f.placeholder} className={hint?.bad ? 'badinput' : ''}
+                            onChange={(e) => set(f.key, f.type === 'number' ? e.target.value.replace(',', '.') : e.target.value)} onBlur={() => save(c)} />}
+                      {hint && hint.text && <small className={hint.bad ? 'error' : 'muted'}>{hint.bad ? `Out of range — ${hint.text}` : hint.text}</small>}
+                    </label>
+                  </div>
+                );
+              })}
+            </div>
+          </fieldset>
+        );
+      })}
+      <ErrorNote msg={err} />
+    </div>
+  );
+}
+
+// Equipment ------------------------------------------------------------------------------------
+
+interface EqOption { id: string; category: string; make: string | null; model: string | null; serial_no: string; asset_no: string | null; usable: boolean; cal_due_on: string | null; held_by: string | null; method_codes: string[] }
+
+function EquipmentPanel({ ws, rows, locked, onChange }: { ws: Worksheet; rows: WsEquipment[]; locked: boolean; onChange: () => void }) {
+  const { hasModule, current } = useSession();
+  const [open, setOpen] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [text, setText] = useState('');
+  const registered = hasModule('equipment');
+  const opts = useLoad(() => registered && open
+    ? supabase.from('equipment_status_now').select('id, category, make, model, serial_no, asset_no, usable, cal_due_on, held_by, method_codes').eq('company_id', ws.company_id).is('voided_at', null).order('category')
+    : Promise.resolve({ data: [], error: null }), [ws.company_id, registered, open]);
+  const used = new Set(rows.map((x) => x.equipment_id));
+  const list = ((opts.data ?? []) as EqOption[]).filter((o) => !used.has(o.id))
+    .sort((a, b) => Number(b.held_by === current!.id) - Number(a.held_by === current!.id) || Number(b.method_codes.includes(ws.method_code)) - Number(a.method_codes.includes(ws.method_code)));
+  async function add(equipment_id: string | null, description: string | null) {
+    const { error } = await supabase.from('worksheet_equipment').insert({ company_id: ws.company_id, worksheet_id: ws.id, equipment_id, description });
+    if (error) setErr(friendlyError(error.message)); else { setErr(null); setText(''); setOpen(false); onChange(); }
+  }
+  const label = (e: WsEquipment) => {
+    const s = (e.snapshot ?? e.equipment) as Record<string, string | null> | null;
+    return s && s.serial_no ? `${s.category} — ${[s.make, s.model].filter(Boolean).join(' ')} S/N ${s.serial_no}${s.asset_no ? ` (${s.asset_no})` : ''}` : e.description;
+  };
+  return (
+    <div className="card">
+      <div className="pagehead"><h3>Equipment</h3>{!locked && registered && <button className="ghost small" onClick={() => setOpen(true)}>+ From register</button>}</div>
+      {rows.length === 0 && <p className="muted">None listed yet — include the light meter if you used one.</p>}
+      <ul className="plain">{rows.map((e) => (
+        <li key={e.id} className="line"><span>{label(e)}{e.snapshot?.cal_due_on ? <span className="muted small"> · cal due {fmtDate(String(e.snapshot.cal_due_on))}</span> : null}</span>
+          {!locked && <button className="ghost small danger" onClick={async () => { await voidRecord('worksheet_equipment', e.id, 'Removed while drafting'); onChange(); }}>Remove</button>}</li>))}</ul>
+      {!locked && (
+        <div className="inline-add"><input value={text} onChange={(e) => setText(e.target.value)} placeholder="Or type it: item, make/model, S/N, cal due" />
+          <button className="ghost" disabled={!text.trim()} onClick={() => add(null, text.trim())}>Add</button></div>
+      )}
+      <ErrorNote msg={err} />
+      {open && (
+        <Modal title="Add equipment" onClose={() => setOpen(false)}>
+          <p className="muted small">Your assigned kit is listed first. Out-of-calibration or quarantined items can't be used.</p>
+          <ul className="plain">{list.map((o) => (
+            <li key={o.id} className="line">
+              <span>{o.category} — {[o.make, o.model].filter(Boolean).join(' ')} <span className="muted small">S/N {o.serial_no}{o.asset_no && ` · ${o.asset_no}`}{o.held_by === current!.id && ' · assigned to you'}</span></span>
+              {o.usable ? <button className="small" onClick={() => add(o.id, null)}>Use</button>
+                : <Badge tone="bad">{o.cal_due_on ? `Cal expired ${fmtDate(o.cal_due_on)}` : 'Not in service'}</Badge>}
+            </li>))}</ul>
+          {list.length === 0 && <p className="muted">No more equipment in the register.</p>}
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// Consumables ----------------------------------------------------------------------------------
+
+interface ConsOption { id: string; product: string; manufacturer: string | null; batch_no: string; expires_on: string | null; method_codes: string[] }
+
+function ConsumablesPanel({ ws, rows, locked, required, onChange }: { ws: Worksheet; rows: WsConsumable[]; locked: boolean; required: boolean; onChange: () => void }) {
+  const { hasModule } = useSession();
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ description: '', batch_no: '', expires_on: '' });
+  const [err, setErr] = useState<string | null>(null);
+  const registered = hasModule('equipment');
+  const opts = useLoad(() => registered && open
+    ? supabase.from('consumables').select('id, product, manufacturer, batch_no, expires_on, method_codes').eq('company_id', ws.company_id).is('voided_at', null).order('product')
+    : Promise.resolve({ data: [], error: null }), [ws.company_id, registered, open]);
+  const today = new Date().toLocaleDateString('en-CA');
+  const used = new Set(rows.map((x) => x.consumable_id));
+  async function add(row: Record<string, unknown>) {
+    const { error } = await supabase.from('worksheet_consumables').insert({ company_id: ws.company_id, worksheet_id: ws.id, ...row });
+    if (error) setErr(friendlyError(error.message)); else { setErr(null); setF({ description: '', batch_no: '', expires_on: '' }); setOpen(false); onChange(); }
+  }
+  const show = (c: WsConsumable) => {
+    const s = (c.snapshot ?? (c.consumable ? { product: c.consumable.product, batch_no: c.consumable.batch_no, expires_on: c.consumable.expires_on } : { product: c.description, batch_no: c.batch_no, expires_on: c.expires_on })) as Record<string, string | null>;
+    const expired = s.expires_on && s.expires_on < today;
+    return <span>{s.product} <span className="muted small">batch {s.batch_no ?? '—'}{s.expires_on && ` · exp ${fmtDate(s.expires_on)}`}</span> {expired && !c.snapshot && <Badge tone="bad">Expired</Badge>}</span>;
+  };
+  if (!required && rows.length === 0 && locked) return null;
+  return (
+    <div className="card">
+      <div className="pagehead"><h3>Consumables {required && <span className="muted small">(required)</span>}</h3>{!locked && registered && <button className="ghost small" onClick={() => setOpen(true)}>+ From register</button>}</div>
+      {rows.length === 0 && <p className="muted">{required ? 'List every product used with its batch number — penetrant, remover, developer, particles, contrast paint…' : 'None listed (optional for this technique).'}</p>}
+      <ul className="plain">{rows.map((c) => (
+        <li key={c.id} className="line">{show(c)}{!locked && <button className="ghost small danger" onClick={async () => { await voidRecord('worksheet_consumables', c.id, 'Removed while drafting'); onChange(); }}>Remove</button>}</li>))}</ul>
+      {!locked && (
+        <div className="inline-add cons">
+          <input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="Or type it: product" />
+          <input value={f.batch_no} onChange={(e) => setF({ ...f, batch_no: e.target.value })} placeholder="Batch no." />
+          <input type="date" value={f.expires_on} onChange={(e) => setF({ ...f, expires_on: e.target.value })} title="Expiry" />
+          <button className="ghost" disabled={!f.description.trim() || !f.batch_no.trim()} onClick={() => add({ description: f.description.trim(), batch_no: f.batch_no.trim(), expires_on: f.expires_on || null })}>Add</button>
+        </div>
+      )}
+      <ErrorNote msg={err} />
+      {open && (
+        <Modal title="Add consumable" onClose={() => setOpen(false)}>
+          <ul className="plain">{((opts.data ?? []) as ConsOption[]).filter((o) => !used.has(o.id))
+            .sort((a, b) => Number(b.method_codes.includes(ws.method_code)) - Number(a.method_codes.includes(ws.method_code)))
+            .map((o) => {
+              const expired = o.expires_on && o.expires_on < today;
+              return (
+                <li key={o.id} className="line"><span>{o.product} <span className="muted small">{o.manufacturer} · batch {o.batch_no}{o.expires_on && ` · exp ${fmtDate(o.expires_on)}`}</span></span>
+                  {expired ? <Badge tone="bad">Expired</Badge> : <button className="small" onClick={() => add({ consumable_id: o.id })}>Use</button>}</li>
+              );
+            })}</ul>
+          {((opts.data ?? []) as ConsOption[]).length === 0 && <p className="muted">No consumables in the register yet.</p>}
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// Shared grid helpers ----------------------------------------------------------------------------
+
+function useGridNav() {
+  const ref = useRef<HTMLTableSectionElement>(null);
+  function onKey(e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const el = e.currentTarget; const col = el.dataset.col; const idx = Number(el.dataset.row);
+    const next = ref.current?.querySelector<HTMLInputElement>(`[data-col="${col}"][data-row="${idx + 1}"]`);
+    if (next) next.focus(); else el.blur();
+  }
+  return { ref, onKey };
+}
+
+async function insertRows(ws: Worksheet, existing: Row[], items: Record<string, unknown>[]) {
+  const seq0 = existing.length ? Math.max(...existing.map((x) => x.seq)) : 0;
+  return supabase.from('worksheet_rows').insert(items.map((data, i) => ({ company_id: ws.company_id, worksheet_id: ws.id, seq: seq0 + i + 1, data })));
+}
+
+async function saveCell(row: Row, key: string, value: unknown) {
+  if (String(row.data[key] ?? '') === String(value ?? '')) return { error: null };
+  const data = { ...row.data, [key]: value };
+  if (value === null || value === '') delete data[key];
+  return supabase.from('worksheet_rows').update({ data }).eq('id', row.id);
+}
+
+// Thickness readings ------------------------------------------------------------------------------
+
+function ThicknessGrid({ ws, rows, locked, onChange }: { ws: Worksheet; rows: Row[]; locked: boolean; onChange: () => void }) {
+  const [err, setErr] = useState<string | null>(null);
+  const [paste, setPaste] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const nominal = num(ws.content?.nominal); const min = num(ws.content?.min_allowed);
+  const { ref, onKey } = useGridNav();
+  const stats = useMemo(() => {
+    const vals = rows.map((x) => num(x.data.value)).filter((v): v is number => v !== null);
+    return { n: rows.length, min: vals.length ? Math.min(...vals) : null, max: vals.length ? Math.max(...vals) : null,
+      avg: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null,
+      belowMin: rows.filter((x) => readingStatus(num(x.data.value), nominal, min) === 'below_min').length };
+  }, [rows, nominal, min]);
+  async function add(items: { location: string | null; value: number | null; comment: string | null }[]) {
+    setBusy(true);
+    let last = rows.length ? String(rows[rows.length - 1].data.location ?? '') : null;
+    const data = items.map((it) => { const location = it.location ?? nextLocations(last, 1)[0]; last = location;
+      return Object.fromEntries(Object.entries({ location, value: it.value, comment: it.comment }).filter(([, v]) => v !== null)); });
+    const { error } = await insertRows(ws, rows, data);
+    setBusy(false); if (error) setErr(friendlyError(error.message)); else { setErr(null); onChange(); }
+  }
+  async function cell(row: Row, key: string, value: unknown) {
+    const { error } = await saveCell(row, key, value);
+    if (error) setErr(friendlyError(error.message)); else onChange();
+  }
+  const f2 = (v: number | null) => (v === null ? '—' : v.toFixed(2));
+  return (
+    <div className="card">
+      <div className="pagehead"><h3>Thickness readings (mm)</h3>
+        {!locked && <div className="actions">
+          <button className="ghost small" disabled={busy} onClick={() => add(Array.from({ length: 5 }, () => ({ location: null, value: null, comment: null })))}>+ 5 rows</button>
+          <button className="ghost small" disabled={busy} onClick={() => add([{ location: null, value: null, comment: null }])}>+ 1 row</button>
+          <button className="ghost small" onClick={() => setPaste(true)}>Paste from spreadsheet</button>
+        </div>}</div>
+      <div className="summary">
+        <span>Points <b>{stats.n}</b></span><span>Min <b className={stats.belowMin ? 'bad' : ''}>{f2(stats.min)}</b></span><span>Max <b>{f2(stats.max)}</b></span>
+        <span>Average <b>{f2(stats.avg)}</b></span><span>Nominal <b>{f2(nominal)}</b></span><span>Min allowable <b>{f2(min)}</b></span>
+        {stats.belowMin > 0 && <Badge tone="bad">{stats.belowMin} below minimum</Badge>}
+      </div>
+      {rows.length === 0 ? <Empty>No readings yet. Add rows or paste them from a spreadsheet or gauge export.</Empty> : (
+        <table className="tbl grid">
+          <thead><tr><th>#</th><th>Location</th><th>Reading</th><th>Status</th><th>Comment</th><th></th></tr></thead>
+          <tbody ref={ref}>{rows.map((row, i) => {
+            const st = readingStatus(num(row.data.value), nominal, min);
+            return (
+              <tr key={row.id} className={st === 'below_min' ? 'lowrow' : ''}>
+                <td className="muted">{i + 1}</td>
+                <td><input data-row={i} data-col="location" defaultValue={String(row.data.location ?? '')} disabled={locked} onKeyDown={onKey} onBlur={(e) => e.target.value.trim() && cell(row, 'location', e.target.value.trim())} /></td>
+                <td><input data-row={i} data-col="value" className="num" inputMode="decimal" defaultValue={row.data.value == null ? '' : String(row.data.value)} disabled={locked} onKeyDown={onKey}
+                  onBlur={(e) => { setErr(null); const v = num(e.target.value); if (e.target.value.trim() && v === null) { setErr(`"${e.target.value}" isn't a number — put notes in the comment.`); return; } cell(row, 'value', v); }} /></td>
+                <td>{st === 'below_min' ? <Badge tone="bad">Below min</Badge> : st === 'below_nominal' ? <Badge tone="amber">Below nominal</Badge> : st === 'ok' ? <Badge tone="ok">OK</Badge> : <span className="muted">—</span>}</td>
+                <td><input data-row={i} data-col="comment" defaultValue={String(row.data.comment ?? '')} disabled={locked} onKeyDown={onKey} onBlur={(e) => cell(row, 'comment', e.target.value.trim() || null)} placeholder={row.data.value == null ? 'Reason if no reading' : ''} /></td>
+                <td>{!locked && <button className="icon" title="Remove row" onClick={async () => { await voidRecord('worksheet_rows', row.id, 'Row removed while drafting'); onChange(); }}>✕</button>}</td>
+              </tr>);
+          })}</tbody>
+        </table>
+      )}
+      <ErrorNote msg={err} />
+      {paste && <PasteModal onClose={() => setPaste(false)} onAdd={(items) => { setPaste(false); add(items); }} />}
+    </div>
+  );
+}
+
+function PasteModal({ onClose, onAdd }: { onClose: () => void; onAdd: (items: ReturnType<typeof parsePaste>) => void }) {
+  const [text, setText] = useState('');
+  const items = parsePaste(text);
+  return (
+    <Modal title="Paste readings" onClose={onClose}
+      footer={<><button className="ghost" onClick={onClose}>Cancel</button><button disabled={!items.length} onClick={() => onAdd(items)}>Add {items.length} reading{items.length === 1 ? '' : 's'}</button></>}>
+      <p className="muted small">Copy columns from Excel, Google Sheets or a gauge export: <b>location, reading, comment</b> — or just a column of readings.</p>
+      <textarea autoFocus rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={'A1\t11.92\nA2\t11.88\nA3\t\tNo access'} />
+      {items.length > 0 && <p className="small">{items.filter((x) => x.value !== null).length} values, {items.filter((x) => x.value === null).length} without a value.</p>}
+    </Modal>
+  );
+}
+
+// Indication results (MT / PT / VT) -------------------------------------------------------------
+
+function ResultsGrid({ ws, template, rows, locked, onChange }: { ws: Worksheet; template: WorksheetTemplate; rows: Row[]; locked: boolean; onChange: () => void }) {
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { ref, onKey } = useGridNav();
+  const rejects = rows.filter((r) => r.data.result === 'Reject').length;
+  async function add(n: number) {
+    setBusy(true);
+    const { error } = await insertRows(ws, rows, Array.from({ length: n }, () => ({})));
+    setBusy(false); if (error) setErr(friendlyError(error.message)); else onChange();
+  }
+  async function cell(row: Row, key: string, value: unknown) {
+    const { error } = await saveCell(row, key, value);
+    if (error) setErr(friendlyError(error.message)); else onChange();
+  }
+  return (
+    <div className="card">
+      <div className="pagehead"><h3>Results</h3>
+        {!locked && <div className="actions">
+          <button className="ghost small" disabled={busy} onClick={() => add(5)}>+ 5 rows</button>
+          <button className="ghost small" disabled={busy} onClick={() => add(1)}>+ 1 row</button>
+        </div>}</div>
+      <div className="summary"><span>Items <b>{rows.length}</b></span><span>Accepted <b>{rows.filter((r) => r.data.result === 'Accept').length}</b></span>
+        <span>Rejected <b className={rejects ? 'bad' : ''}>{rejects}</b></span>{rejects > 0 && <Badge tone="bad">{rejects} reject{rejects > 1 ? 's' : ''}</Badge>}</div>
+      {rows.length === 0 ? <Empty>No results yet. Add a row per weld or item tested.</Empty> : (
+        <table className="tbl grid">
+          <thead><tr><th>#</th>{template.columns.map((c) => <th key={c.key} style={{ width: c.width }}>{c.label}</th>)}<th></th></tr></thead>
+          <tbody ref={ref}>{rows.map((row, i) => (
+            <tr key={row.id} className={row.data.result === 'Reject' ? 'lowrow' : ''}>
+              <td className="muted">{i + 1}</td>
+              {template.columns.map((c) => (
+                <td key={c.key}>{c.type === 'select'
+                  ? <select data-row={i} data-col={c.key} value={String(row.data[c.key] ?? '')} disabled={locked} onKeyDown={onKey} onChange={(e) => cell(row, c.key, e.target.value || null)}>
+                      <option value="">—</option>{c.options!.map((o) => <option key={o}>{o}</option>)}</select>
+                  : <input data-row={i} data-col={c.key} defaultValue={String(row.data[c.key] ?? '')} disabled={locked} inputMode={c.type === 'number' ? 'decimal' : undefined}
+                      className={c.type === 'number' ? 'num' : ''} onKeyDown={onKey} onBlur={(e) => cell(row, c.key, e.target.value.trim() || null)} />}
+                </td>
+              ))}
+              <td>{!locked && <button className="icon" title="Remove row" onClick={async () => { await voidRecord('worksheet_rows', row.id, 'Row removed while drafting'); onChange(); }}>✕</button>}</td>
+            </tr>))}</tbody>
+        </table>
+      )}
+      <ErrorNote msg={err} />
+    </div>
+  );
+}

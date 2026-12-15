@@ -148,3 +148,20 @@ input:disabled, select:disabled, textarea:disabled { opacity: .75; background: t
 a.btn { display: inline-block; background: var(--accent); color: #062420; border-radius: 8px; padding: 9px 14px; font-weight: 600; text-decoration: none; font-size: 14px; }
 .issued-list { margin-top: 10px; } .issued-list summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 @media (max-width: 760px) { .grid3 { grid-template-columns: 1fr; } }
+
+/* Job pack */
+.pack-item { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.pack-item:last-child { border-bottom: 0; }
+.pack-item.closed .pack-main { opacity: .6; }
+.pack-main { min-width: 0; flex: 1; } .pack-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+.seq { display: inline-block; min-width: 20px; color: var(--muted); font-weight: 600; }
+.change { margin-top: 6px; padding: 8px 10px; border-left: 3px solid var(--amber); background: rgba(224,163,58,.08); border-radius: 0 8px 8px 0; font-size: 13.5px; }
+.change.reviewed { border-left-color: var(--ok); background: rgba(63,191,111,.06); }
+.attention { border-color: #5c4a1f; }
+.picklist .line { cursor: pointer; padding: 8px; border-radius: 8px; } .picklist .line:hover, .picklist .line.picked { background: var(--panel2); }
+.dim { opacity: .5; } .req { color: var(--amber); }
+input.badinput { border-color: var(--bad); outline-color: var(--bad); }
+.inline-add.cons input:first-child { flex: 2; } .inline-add.cons input { flex: 1; }
+.tbl.grid select { padding: 9px; font-size: 15px; }
+.seg { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 6px; }
+@media (max-width: 760px) { .pack-item { flex-direction: column; } .pack-side { align-items: flex-start; flex-direction: row; flex-wrap: wrap; } .inline-add.cons { flex-wrap: wrap; } }

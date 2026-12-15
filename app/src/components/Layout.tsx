@@ -31,6 +31,7 @@ export default function Layout() {
         ))}
         {hasRole('admin', 'manager', 'reviewer') && <div className="navhead">Admin</div>}
         {hasRole('admin') && <NavLink to="/setup">Company setup</NavLink>}
+        {hasRole('admin', 'manager', 'reviewer') && <NavLink to="/library">Technique library</NavLink>}
         {hasRole('admin', 'manager', 'reviewer') && <NavLink to="/audit">Audit trail</NavLink>}
         {hasRole('admin') && <NavLink to="/licence">Licence</NavLink>}
       </nav>

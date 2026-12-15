@@ -39,3 +39,8 @@
   .paper { box-shadow: none; margin: 0; width: auto; min-height: 0; padding: 0; }
   .p-foot { display: none; }
 }
+.p-section { margin-top: 6mm; }
+.paper h2.p-sec-title { font-size: 12pt; background: #eceff1; border-bottom: 2px solid #222; padding: 1.5mm 2mm; margin-top: 8mm; break-after: avoid; }
+.paper h3 { font-size: 10pt; margin: 4mm 0 1.5mm; color: #222; break-after: avoid; }
+.p-note { margin-top: 2mm; }
+.p-signline { margin: 1mm 0; }

@@ -13,3 +13,15 @@ eq(readingStatus(null, 12, 10.5), 'none', 'blank');
 eq(parsePaste('12,4'), [{location:null,value:12.4,comment:null}], 'lone comma decimal');
 eq(parsePaste('B1, 11.8'), [{location:'B1',value:11.8,comment:null}], 'csv comma');
 eq(parsePaste('B2;10,9;thin'), [{location:'B2',value:10.9,comment:'thin'}], 'semicolon csv with comma decimal');
+const { ruleHint, TEMPLATES } = await import('../src/reports/templates.ts');
+const rules = [
+  { template:'pt_results', key:'white_light', label:'White light', required:true, min_value:500, max_value:null, unit:'lx', when_key:'penetrant_type', when_value:'Colour contrast (visible)' },
+  { template:'pt_results', key:'uv_intensity', label:'UV', required:true, min_value:1000, max_value:null, unit:'µW/cm²', when_key:'penetrant_type', when_value:'Fluorescent' },
+  { template:'pt_results', key:'surface_temp', label:'Temp', required:true, min_value:10, max_value:50, unit:'°C', when_key:null, when_value:null },
+];
+eq(ruleHint(rules, 'surface_temp', { surface_temp: '8' }), { text: 'Required · 10–50 °C', bad: true }, 'temp below range flagged');
+eq(ruleHint(rules, 'white_light', { penetrant_type: 'Fluorescent' }), { text: 'Not needed for this set-up', bad: false }, 'conditional rule off');
+eq(ruleHint(rules, 'uv_intensity', { penetrant_type: 'Fluorescent', uv_intensity: '1200' }).bad, false, 'UV ok');
+// Option values used by database rules must exist in the app templates
+const opt = (t, k) => TEMPLATES.find((x) => x.key === t).fields.find((f) => f.key === k).options;
+eq(opt('pt_results','penetrant_type').includes('Colour contrast (visible)') && opt('pt_results','penetrant_type').includes('Fluorescent') && opt('mt_results','particles').includes('Fluorescent') && opt('mt_results','magnetisation').includes('Yoke'), true, 'rule option values match templates');

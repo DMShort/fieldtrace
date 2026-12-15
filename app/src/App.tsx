@@ -12,7 +12,9 @@ import Setup from './pages/Setup';
 import Licence from './pages/Licence';
 import { ModuleGate, Placeholder } from './pages/Placeholder';
 import Reports from './reports/Reports';
-import ReportEditor from './reports/ReportEditor';
+import ReportPage from './reports/ReportPage';
+import WorksheetEditor from './reports/WorksheetEditor';
+import Library from './reports/Library';
 import ClientReport from './reports/ClientReport';
 
 function Routed() {
@@ -35,13 +37,15 @@ function Routed() {
         <Route path="clients" element={<Clients />} />
         <Route path="clients/:id" element={<ClientDetail />} />
         <Route path="reports" element={<Reports />} />
-        <Route path="reports/:id" element={<ReportEditor />} />
+        <Route path="reports/:id" element={<ReportPage />} />
+        <Route path="worksheets/:id" element={<WorksheetEditor />} />
         <Route path="raw-data" element={<ModuleGate module="raw_data" title="Raw data"><Placeholder title="Raw data" /></ModuleGate>} />
         <Route path="timesheets" element={<ModuleGate module="timesheets" title="Timesheets"><Placeholder title="Timesheets" /></ModuleGate>} />
         <Route path="commercial" element={<ModuleGate module="commercial" title="Quotes & invoices"><Placeholder title="Quotes & invoices" /></ModuleGate>} />
         <Route path="equipment" element={<ModuleGate module="equipment" title="Equipment"><Placeholder title="Equipment" /></ModuleGate>} />
         {admin && <Route path="setup" element={<Setup />} />}
         {manager && <Route path="audit" element={<Audit />} />}
+        {manager && <Route path="library" element={<Library />} />}
         {admin && <Route path="licence" element={<Licence />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
