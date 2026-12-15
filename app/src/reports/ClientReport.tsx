@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { useLoad } from '../lib/data';
 import { fmtDate } from '../lib/format';
 import { isBadResult, num, readingStatus, templateFor } from './templates';
+import { itemSummary } from './items';
 import type { Issue, Snapshot, SnapshotSection } from './types';
 import './client-report.css';
 
@@ -153,7 +154,8 @@ function Section({ n, x }: { n: number | null; x: SnapshotSection }) {
           })}</tbody></table>
       </> : (
         <table className="p-table"><thead><tr><th>#</th>{t.columns.map((col) => <th key={col.key}>{col.label}</th>)}</tr></thead>
-          <tbody>{x.rows.map((r, k) => <tr key={k} className={isBadResult(r.result) ? 'p-low' : ''}><td>{k + 1}</td>{t.columns.map((col) => <td key={col.key}>{String(r[col.key] ?? '')}</td>)}</tr>)}</tbody></table>
+          <tbody>{x.rows.map((r, k) => <tr key={k} className={isBadResult(r.result) ? 'p-low' : ''}><td>{k + 1}</td>{t.columns.map((col, ci) => (
+            <td key={col.key}>{String(r[col.key] ?? '')}{ci === 0 && itemSummary(r) && <div className="p-small p-item">{itemSummary(r)}</div>}</td>))}</tr>)}</tbody></table>
       )}
       {c.summary ? <p className="p-text p-note"><b>Results:</b> {String(c.summary)}</p> : null}
       {c.limitations ? <p className="p-text p-note"><b>Limitations:</b> {String(c.limitations)}</p> : null}

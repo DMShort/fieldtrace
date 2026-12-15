@@ -33,6 +33,7 @@ export interface WorksheetTemplate {
   kind: 'thickness' | 'results';
   fields: TemplateField[];
   columns: GridColumn[];
+  itemTypes: string[];     // what a results row can be about (see items.ts); [] = no item details
 }
 
 // Techniques in the order they appear in pickers.
@@ -82,7 +83,16 @@ const indicationColumns = (indications = ['None', 'Linear', 'Rounded', 'Aligned'
   { key: 'comment', label: 'Comment' },
 ];
 const make = (key: string, method: string, sub: string, kind: WorksheetTemplate['kind'], fields: F[], columns: GridColumn[]): WorksheetTemplate =>
-  ({ key, method, sub, name: `${method === 'VBOX' ? 'VACBOX' : method === 'WI' ? 'Weld inspection' : method} — ${sub}`, kind, fields, columns });
+  ({ key, method, sub, name: `${method === 'VBOX' ? 'VACBOX' : method === 'WI' ? 'Weld inspection' : method} — ${sub}`, kind, fields, columns, itemTypes: itemTypesFor(key, kind) });
+
+// Which item types each sheet offers. Most results sheets can be about anything.
+function itemTypesFor(key: string, kind: WorksheetTemplate['kind']): string[] {
+  if (kind === 'thickness' || ['wi_welder_qual', 'wi_qa', 'et_tube', 'mfl_floor'].includes(key)) return [];
+  if (/(casting|forging)/.test(key)) return ['component', 'area'];
+  if (key === 'wi_fitup' || key === 'wi_new_weld') return ['weld'];
+  if (key === 'vacbox') return ['weld', 'area', 'plate'];
+  return ['weld', 'pipe', 'plate', 'area', 'bolt', 'component'];
+}
 
 // MT --------------------------------------------------------------------------------------------
 const mtConditions: F[] = [

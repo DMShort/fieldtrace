@@ -44,3 +44,4 @@
 .paper h3 { font-size: 10pt; margin: 4mm 0 1.5mm; color: #222; break-after: avoid; }
 .p-note { margin-top: 2mm; }
 .p-signline { margin: 1mm 0; }
+.p-item { font-weight: 400; margin-top: 0.5mm; }

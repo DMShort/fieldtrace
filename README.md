@@ -76,6 +76,8 @@ docs/                Architecture, deployment options
       UT (thickness, welds, nozzles, nodes, T-sections, castings, forgings); ET (welds, tubes, forgings, castings);
       PAUT welds; TOFD welds; VACBOX; VT welds; MFL tank floors; Weld inspection (fit-up, new welds,
       welder qualification, QA / document review)
+- [x] Flexible result items — each row can be a weld (joint, pipe NPS/OD/schedule/WT or plate, welder, WPS, weld date),
+      pipe, plate, area/structure, bolts or component; sheet defaults for new rows; details shown on the client copy
 - [x] Equipment & consumables register — calibration history, assign/return, quarantine with reasons, batches with expiry
 - [x] Company test-condition limits — tighten, add or (flagged) loosen per field, with reasons, audited
 - [ ] Photos · RT / PAUT corrosion mapping / ACFM sheets · Timesheets · Quotes & invoices · Sales page + demo · Timesheets · Raw data · Quotes/invoices · File uploads · Sales page + demo

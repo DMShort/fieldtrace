@@ -12,4 +12,5 @@ run equipment
 run limits
 run mfl_floor
 run sub_techniques
+run flexible_items
 exit $fail

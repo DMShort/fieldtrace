@@ -7,6 +7,7 @@ import { fmtDate, fmtDateTime } from '../lib/format';
 import { Badge, Empty, ErrorNote, Field, Modal, PageHeader } from '../components/ui';
 import { isBadResult, nextLocations, num, parsePaste, readingStatus, ruleHint, templateFor, type TemplateRule, type WorksheetTemplate } from './templates';
 import type { Row, Worksheet, WsConsumable, WsEquipment } from './types';
+import { ITEM_TYPES, applyDetail, itemSummary, itemType, visibleFields, type ItemType } from './items';
 
 // Results for one job-pack item, filled in on site.
 export default function WorksheetEditor() {
@@ -39,7 +40,7 @@ export default function WorksheetEditor() {
       <ConsumablesPanel ws={w} rows={(cons.data ?? []) as WsConsumable[]} locked={locked} required={((rules.data ?? []) as TemplateRule[]).some((r) => r.key === '_consumables')} onChange={() => { cons.reload(); changed(); }} />
       {t.kind === 'thickness'
         ? <ThicknessGrid ws={w} rows={(rows.data ?? []) as Row[]} locked={locked} onChange={() => { rows.reload(); changed(); }} />
-        : <ResultsGrid ws={w} template={t} rows={(rows.data ?? []) as Row[]} locked={locked} onChange={() => { rows.reload(); changed(); }} />}
+        : <ResultsGrid ws={w} template={t} rows={(rows.data ?? []) as Row[]} locked={locked} onChange={() => { rows.reload(); changed(); }} onWorksheetChange={() => { ws.reload(); rows.reload(); changed(); }} />}
     </section>
   );
 }
@@ -100,7 +101,9 @@ function Header({ ws, template, rules, locked, onSaved }: { ws: Worksheet; templ
   useEffect(() => { setC(ws.content ?? {}); }, [ws.id, ws.updated_at]); // eslint-disable-line react-hooks/exhaustive-deps
   const sections = ['Technique', 'Item', 'Test conditions', 'Results'] as const;
 
-  async function save(next: Record<string, unknown>) {
+  async function save(edited: Record<string, unknown>) {
+    const next = { ...edited, row_defaults: ws.content?.row_defaults };
+    if (next.row_defaults === undefined) delete next.row_defaults;
     if (locked || JSON.stringify(next) === JSON.stringify(ws.content)) return;
     const { error } = await supabase.from('worksheets').update({ content: next }).eq('id', ws.id);
     if (error) setErr(friendlyError(error.message)); else { setErr(null); setSaved(new Date().toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' })); onSaved(); }
@@ -359,20 +362,28 @@ function PasteModal({ onClose, onAdd }: { onClose: () => void; onAdd: (items: Re
 
 // Indication results (MT / PT / VT) -------------------------------------------------------------
 
-function ResultsGrid({ ws, template, rows, locked, onChange }: { ws: Worksheet; template: WorksheetTemplate; rows: Row[]; locked: boolean; onChange: () => void }) {
+function ResultsGrid({ ws, template, rows, locked, onChange, onWorksheetChange }: { ws: Worksheet; template: WorksheetTemplate; rows: Row[]; locked: boolean; onChange: () => void; onWorksheetChange: () => void }) {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [details, setDetails] = useState<Row | null>(null);
   const { ref, onKey } = useGridNav();
   const rejects = rows.filter((r) => isBadResult(r.data.result)).length;
+  const types = ITEM_TYPES.filter((t) => template.itemTypes.includes(t.key));
+  const defaults = (ws.content?.row_defaults ?? {}) as Record<string, unknown>;
   async function add(n: number) {
     setBusy(true);
-    const { error } = await insertRows(ws, rows, Array.from({ length: n }, () => ({})));
+    const { error } = await insertRows(ws, rows, Array.from({ length: n }, () => ({ ...defaults })));
     setBusy(false); if (error) setErr(friendlyError(error.message)); else onChange();
   }
   async function cell(row: Row, key: string, value: unknown) {
     const { error } = await saveCell(row, key, value);
     if (error) setErr(friendlyError(error.message)); else onChange();
   }
+  async function saveData(row: Row, data: Record<string, unknown>) {
+    const { error } = await supabase.from('worksheet_rows').update({ data }).eq('id', row.id);
+    if (error) setErr(friendlyError(error.message)); else { setDetails(null); onChange(); }
+  }
+  const [idCol, ...restCols] = template.columns;
   return (
     <div className="card">
       <div className="pagehead"><h3>Results</h3>
@@ -380,27 +391,116 @@ function ResultsGrid({ ws, template, rows, locked, onChange }: { ws: Worksheet; 
           <button className="ghost small" disabled={busy} onClick={() => add(5)}>+ 5 rows</button>
           <button className="ghost small" disabled={busy} onClick={() => add(1)}>+ 1 row</button>
         </div>}</div>
+      {types.length > 0 && !locked && <RowDefaults ws={ws} types={types} rows={rows} onChange={onWorksheetChange} />}
       <div className="summary"><span>Items <b>{rows.length}</b></span><span>Accepted <b>{rows.filter((r) => r.data.result === 'Accept').length}</b></span>
         <span>Rejected <b className={rejects ? 'bad' : ''}>{rejects}</b></span>{rejects > 0 && <Badge tone="bad">{rejects} reject{rejects > 1 ? 's' : ''}{template.key === 'mfl_floor' ? ' / repair' : ''}</Badge>}</div>
-      {rows.length === 0 ? <Empty>No results yet. Add a row per weld or item tested.</Empty> : (
+      {rows.length === 0 ? <Empty>No results yet. Add a row per weld, item or area tested.</Empty> : (
         <table className="tbl grid">
-          <thead><tr><th>#</th>{template.columns.map((c) => <th key={c.key} style={{ width: c.width }}>{c.label}</th>)}<th></th></tr></thead>
+          <thead><tr><th>#</th><th style={{ width: idCol.width }}>{idCol.label}</th>{types.length > 0 && <th>Type / details</th>}{restCols.map((c) => <th key={c.key} style={{ width: c.width }}>{c.label}</th>)}<th></th></tr></thead>
           <tbody ref={ref}>{rows.map((row, i) => (
             <tr key={row.id} className={isBadResult(row.data.result) ? 'lowrow' : ''}>
               <td className="muted">{i + 1}</td>
-              {template.columns.map((c) => (
-                <td key={c.key}>{c.type === 'select'
-                  ? <select data-row={i} data-col={c.key} value={String(row.data[c.key] ?? '')} disabled={locked} onKeyDown={onKey} onChange={(e) => cell(row, c.key, e.target.value || null)}>
-                      <option value="">—</option>{c.options!.map((o) => <option key={o}>{o}</option>)}</select>
-                  : <input data-row={i} data-col={c.key} defaultValue={String(row.data[c.key] ?? '')} disabled={locked} inputMode={c.type === 'number' ? 'decimal' : undefined}
-                      className={c.type === 'number' ? 'num' : ''} onKeyDown={onKey} onBlur={(e) => cell(row, c.key, e.target.value.trim() || null)} />}
+              <GridCell c={idCol} row={row} i={i} locked={locked} onKey={onKey} cell={cell} />
+              {types.length > 0 && (
+                <td className="details-cell">
+                  <button className="linklike" disabled={locked} onClick={() => setDetails(row)}>
+                    {itemType(row.data.item_type)?.label ?? <span className="muted">Add details</span>}
+                  </button>
+                  {itemSummary(row.data) && <div className="muted small">{itemSummary(row.data).replace(/^(Weld|Pipe|Plate) · /, '')}</div>}
                 </td>
-              ))}
+              )}
+              {restCols.map((c) => <GridCell key={c.key} c={c} row={row} i={i} locked={locked} onKey={onKey} cell={cell} />)}
               <td>{!locked && <button className="icon" title="Remove row" onClick={async () => { await voidRecord('worksheet_rows', row.id, 'Row removed while drafting'); onChange(); }}>✕</button>}</td>
             </tr>))}</tbody>
         </table>
       )}
       <ErrorNote msg={err} />
+      {details && <DetailsModal title={`Details — ${String(details.data[idCol.key] ?? `row ${rows.indexOf(details) + 1}`)}`} types={types} data={details.data}
+        onClose={() => setDetails(null)} onSave={(d) => saveData(details, d)} />}
+    </div>
+  );
+}
+
+function GridCell({ c, row, i, locked, onKey, cell }: { c: WorksheetTemplate['columns'][number]; row: Row; i: number; locked: boolean;
+  onKey: (e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => void; cell: (row: Row, key: string, value: unknown) => void }) {
+  return (
+    <td>{c.type === 'select'
+      ? <select data-row={i} data-col={c.key} value={String(row.data[c.key] ?? '')} disabled={locked} onKeyDown={onKey} onChange={(e) => cell(row, c.key, e.target.value || null)}>
+          <option value="">—</option>{c.options!.map((o) => <option key={o}>{o}</option>)}</select>
+      : <input data-row={i} data-col={c.key} defaultValue={String(row.data[c.key] ?? '')} disabled={locked} inputMode={c.type === 'number' ? 'decimal' : undefined}
+          className={c.type === 'number' ? 'num' : ''} onKeyDown={onKey} onBlur={(e) => cell(row, c.key, e.target.value.trim() || null)} />}
+    </td>
+  );
+}
+
+// The item type and its details — used for one row, and for the defaults new rows copy.
+function DetailFields({ types, data, onChange }: { types: ItemType[]; data: Record<string, unknown>; onChange: (d: Record<string, unknown>) => void }) {
+  const type = itemType(data.item_type);
+  return (
+    <>
+      <div className="chips typechips">{types.map((t) => (
+        <button key={t.key} type="button" className={`chip-btn ${data.item_type === t.key ? 'on' : ''}`} onClick={() => onChange(applyDetail(data, 'item_type', t.key))}>{t.label}</button>
+      ))}</div>
+      {type && (
+        <div className="grid3">
+          {visibleFields(type, data).map((f) => (
+            <Field key={f.key} label={f.unit ? `${f.label} (${f.unit})` : f.label}>
+              {f.type === 'select'
+                ? <select value={String(data[f.key] ?? '')} onChange={(e) => onChange(applyDetail(data, f.key, e.target.value))}><option value="">—</option>{f.options!.map((o) => <option key={o}>{o}</option>)}</select>
+                : <input type={f.type === 'date' ? 'date' : 'text'} inputMode={f.type === 'number' ? 'decimal' : undefined} value={String(data[f.key] ?? '')} placeholder={f.placeholder}
+                    onChange={(e) => onChange(applyDetail(data, f.key, f.type === 'number' ? e.target.value.replace(',', '.') : e.target.value))} />}
+            </Field>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function DetailsModal({ title, types, data, onClose, onSave }: { title: string; types: ItemType[]; data: Record<string, unknown>; onClose: () => void; onSave: (d: Record<string, unknown>) => void }) {
+  const [d, setD] = useState<Record<string, unknown>>(data);
+  return (
+    <Modal title={title} onClose={onClose} footer={<><button className="ghost" onClick={onClose}>Cancel</button><button onClick={() => onSave(d)}>Save</button></>}>
+      <DetailFields types={types} data={d} onChange={setD} />
+      {itemSummary(d) && <p className="muted small">On the report: {itemSummary(d)}</p>}
+    </Modal>
+  );
+}
+
+// Set the type and shared details once (e.g. Weld, WPS-012, welder W12, 6" Sch 40); new rows start with them.
+function RowDefaults({ ws, types, rows, onChange }: { ws: Worksheet; types: ItemType[]; rows: Row[]; onChange: () => void }) {
+  const saved = (ws.content?.row_defaults ?? {}) as Record<string, unknown>;
+  const [open, setOpen] = useState(!saved.item_type && rows.length === 0);
+  const [d, setD] = useState<Record<string, unknown>>(saved);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { setD(saved); }, [ws.updated_at]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function save() {
+    const { error } = await supabase.from('worksheets').update({ content: { ...ws.content, row_defaults: d } }).eq('id', ws.id);
+    if (error) setErr(friendlyError(error.message)); else { setErr(null); setOpen(false); onChange(); }
+  }
+  async function applyToBlank() {
+    const targets = rows.filter((r) => !r.data.item_type);
+    for (const r of targets) await supabase.from('worksheet_rows').update({ data: { ...d, ...r.data } }).eq('id', r.id);
+    onChange();
+  }
+  const summary = itemSummary(saved);
+  return (
+    <div className="defaults">
+      {!open ? (
+        <p className="small"><span className="muted">New rows start as:</span> {summary || (itemType(saved.item_type)?.label ?? <span className="muted">no details</span>)}{' '}
+          <button className="linklike" onClick={() => setOpen(true)}>change</button></p>
+      ) : (
+        <div className="card inner">
+          <p className="small"><strong>Defaults for new rows</strong> <span className="muted">— what most rows have in common. Edit any row's details afterwards.</span></p>
+          <DetailFields types={types} data={d} onChange={setD} />
+          <div className="actions">
+            <button className="small" onClick={save}>Save defaults</button>
+            {rows.some((r) => !r.data.item_type) && <button className="ghost small" onClick={async () => { await save(); await applyToBlank(); }}>Save and fill rows without details</button>}
+            <button className="ghost small" onClick={() => { setD(saved); setOpen(false); }}>Cancel</button>
+          </div>
+          <ErrorNote msg={err} />
+        </div>
+      )}
     </div>
   );
 }

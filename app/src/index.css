@@ -167,3 +167,10 @@ input.badinput { border-color: var(--bad); outline-color: var(--bad); }
 @media (max-width: 760px) { .pack-item { flex-direction: column; } .pack-side { align-items: flex-start; flex-direction: row; flex-wrap: wrap; } .inline-add.cons { flex-wrap: wrap; } }
 .tbl.limits td { vertical-align: middle; } .dimrow td { opacity: .65; }
 .sub { color: var(--muted); font-size: 13px; margin-right: 4px; } .pickcard { max-width: 640px; }
+.details-cell { min-width: 150px; }
+button.linklike { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 600; font-size: 14px; text-align: left; }
+button.linklike:disabled { color: var(--text); cursor: default; }
+.defaults { margin: 4px 0 8px; } .card.inner { background: var(--panel2); margin: 6px 0; }
+.typechips { margin: 6px 0 10px; }
+.chip-btn { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-weight: 500; }
+.chip-btn.on { background: var(--accent); color: #062420; border-color: var(--accent); }
