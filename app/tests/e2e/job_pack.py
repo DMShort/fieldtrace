@@ -85,7 +85,7 @@ async def main():
         await blur_fill(casey, 'White light at surface (lx)', '780')
         check('flag clears when in range', await casey.locator('text=/Out of range/').count() == 0)
 
-        await casey.click('.card:has(h3:has-text("Consumables")) >> text=+ From register'); await casey.wait_for_selector('.modal')
+        await casey.click('.card:has(h3:has-text("Consumables")) >> text=+ From register'); await casey.wait_for_selector('.modal li:has-text("DEV-1180")')
         check('expired batch shown but not usable', await casey.locator('.modal li:has-text("DEV-1180") >> text=Expired').count() == 1 and await casey.locator('.modal li:has-text("DEV-1180") >> button').count() == 0)
         await casey.click('.modal li:has-text("PEN-2291") >> button:has-text("Use")'); await casey.wait_for_timeout(500)
         for b in ['REM-0412', 'DEV-1302']:

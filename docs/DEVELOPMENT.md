@@ -57,5 +57,5 @@ PGADMIN=postgres://postgres:YOURPASSWORD@localhost:5432 tools/dev-reset.sh field
 ```bash
 PGADMIN=postgres://... supabase/tests/run.sh   # schema, security rules, audit chain, licences, job packs → reports
 cd app && npm test                              # templates, paste parsing, limit hints
-python app/tests/e2e/job_pack.py && python app/tests/e2e/combined_report.py   # browser (fresh demo DB, dev server running)
+PGADMIN=postgres://... app/tests/e2e/run_all.sh   # all browser tests, resetting the demo DB between them (dev server running)
 ```

@@ -130,6 +130,97 @@ export const TEMPLATES: WorksheetTemplate[] = [
   },
 ];
 
+
+// Added templates ------------------------------------------------------------------------------
+const UT_WELD: WorksheetTemplate = {
+  key: 'ut_weld', name: 'UT weld examination', method: 'UT', kind: 'results',
+  fields: [
+    ...common('UT'),
+    { section: 'Item', key: 'thickness', label: 'Parent thickness', type: 'number', unit: 'mm' },
+    { section: 'Item', key: 'joint', label: 'Joint type / prep', placeholder: 'e.g. Single-V butt, 60°' },
+    { section: 'Test conditions', key: 'probes', label: 'Probes (angle / frequency / size)', placeholder: 'e.g. 0° 5 MHz 10 mm; 45°/60°/70° 4 MHz 8×9', wide: true },
+    { section: 'Test conditions', key: 'couplant', label: 'Couplant' },
+    { section: 'Test conditions', key: 'cal_block', label: 'Calibration / reference blocks', placeholder: 'e.g. IIW V1, V2, DAC block CN-RB-07' },
+    { section: 'Test conditions', key: 'reference', label: 'Reference level method', type: 'select', options: ['DAC', 'TCG', 'DGS', 'Side-drilled hole', 'Notch'] },
+    { section: 'Test conditions', key: 'ref_sensitivity', label: 'Reference sensitivity', type: 'number', unit: 'dB' },
+    { section: 'Test conditions', key: 'transfer_correction', label: 'Transfer correction', type: 'number', unit: 'dB' },
+    { section: 'Test conditions', key: 'scan_sensitivity', label: 'Scanning sensitivity', placeholder: 'e.g. Reference +6 dB' },
+    { section: 'Test conditions', key: 'temperature', label: 'Surface temperature', type: 'number', unit: '°C' },
+    { section: 'Test conditions', key: 'cal_check', label: 'Calibration check before / after', placeholder: 'e.g. Range and DAC verified before and after — OK', wide: true },
+    { section: 'Results', key: 'summary', label: 'Results summary', type: 'textarea', wide: true },
+    { section: 'Results', key: 'limitations', label: 'Limitations', type: 'textarea', wide: true, placeholder: 'e.g. Cap not dressed — scanning from one side only' },
+  ],
+  columns: [
+    { key: 'item', label: 'Weld ID', width: '11%' },
+    { key: 'position', label: 'Position from datum (mm)', type: 'number', width: '11%' },
+    { key: 'depth', label: 'Depth (mm)', type: 'number', width: '9%' },
+    { key: 'length', label: 'Length (mm)', type: 'number', width: '9%' },
+    { key: 'amplitude', label: 'Amplitude (dB / %DAC)', width: '11%' },
+    { key: 'indication', label: 'Indication', type: 'select', options: ['None', 'Planar', 'Volumetric', 'Lack of fusion', 'Porosity', 'Slag', 'Root defect', 'Other'], width: '12%' },
+    { key: 'result', label: 'Result', type: 'select', options: RESULT, width: '11%' },
+    { key: 'comment', label: 'Comment' },
+  ],
+};
+
+const ET_SURFACE: WorksheetTemplate = {
+  key: 'et_surface', name: 'ET surface inspection', method: 'ET', kind: 'results',
+  fields: [
+    ...common('ET'),
+    { section: 'Test conditions', key: 'instrument_setup', label: 'Instrument settings', placeholder: 'e.g. Gain 52 dB, phase 180°, filters HP 2 Hz', wide: true },
+    { section: 'Test conditions', key: 'probe', label: 'Probe', placeholder: 'e.g. Pencil, absolute' },
+    { section: 'Test conditions', key: 'frequency', label: 'Frequency', type: 'number', unit: 'kHz' },
+    { section: 'Test conditions', key: 'reference_block', label: 'Reference block', placeholder: 'e.g. 0.5 / 1.0 / 2.0 mm notches, CN-RB-11' },
+    { section: 'Test conditions', key: 'sensitivity_check', label: 'Sensitivity set-up', placeholder: 'e.g. 1.0 mm notch = 80% FSH' },
+    { section: 'Test conditions', key: 'coating_thickness', label: 'Coating thickness', type: 'number', unit: 'µm' },
+    { section: 'Test conditions', key: 'lift_off', label: 'Lift-off compensation', placeholder: 'e.g. Balanced on coating shim 250 µm' },
+    { section: 'Test conditions', key: 'cal_check', label: 'Calibration check before / after', wide: true },
+    { section: 'Results', key: 'summary', label: 'Results summary', type: 'textarea', wide: true },
+    { section: 'Results', key: 'limitations', label: 'Limitations', type: 'textarea', wide: true },
+  ],
+  columns: [
+    { key: 'item', label: 'Item / weld ID', width: '14%' },
+    { key: 'location', label: 'Location / extent', width: '17%' },
+    { key: 'indication', label: 'Indication', type: 'select', options: ['None', 'Linear', 'Branched', 'Other'], width: '12%' },
+    { key: 'length', label: 'Length (mm)', type: 'number', width: '9%' },
+    { key: 'depth', label: 'Est. depth (mm)', type: 'number', width: '9%' },
+    { key: 'result', label: 'Result', type: 'select', options: RESULT, width: '12%' },
+    { key: 'comment', label: 'Comment' },
+  ],
+};
+
+const MFL_FLOOR: WorksheetTemplate = {
+  key: 'mfl_floor', name: 'MFL tank floor scan', method: 'MFL', kind: 'results',
+  fields: [
+    ...common('MFL'),
+    { section: 'Item', key: 'tank_id', label: 'Tank ID', placeholder: 'e.g. TK-104' },
+    { section: 'Item', key: 'nominal', label: 'Nominal plate thickness', type: 'number', unit: 'mm' },
+    { section: 'Item', key: 'coating', label: 'Floor coating', placeholder: 'e.g. Epoxy ~500 µm / none' },
+    { section: 'Test conditions', key: 'scanner', label: 'Scanner', placeholder: 'Make / model / S/N (also list under equipment)' },
+    { section: 'Test conditions', key: 'threshold', label: 'Reporting threshold', type: 'number', unit: '% wall loss' },
+    { section: 'Test conditions', key: 'cal_plate', label: 'Calibration plate', placeholder: 'e.g. 6 mm plate, 20/40/60% pits, CN-CP-02' },
+    { section: 'Test conditions', key: 'sensitivity_check', label: 'Sensitivity check', placeholder: 'e.g. 20% pit detected each pass, start/mid/end' },
+    { section: 'Test conditions', key: 'coverage', label: 'Floor coverage scanned', type: 'number', unit: '%' },
+    { section: 'Test conditions', key: 'prove_up', label: 'Prove-up method', placeholder: 'e.g. UT thickness of all indications ≥ threshold' },
+    { section: 'Test conditions', key: 'temperature', label: 'Floor temperature', type: 'number', unit: '°C' },
+    { section: 'Results', key: 'summary', label: 'Results summary', type: 'textarea', wide: true },
+    { section: 'Results', key: 'limitations', label: 'Limitations', type: 'textarea', wide: true, placeholder: 'e.g. 300 mm band at shell and sumps not scannable — UT/visual' },
+  ],
+  columns: [
+    { key: 'item', label: 'Plate', width: '9%' },
+    { key: 'location', label: 'Location (x / y mm)', width: '15%' },
+    { key: 'side', label: 'Side', type: 'select', options: ['Top', 'Bottom', 'Unconfirmed'], width: '11%' },
+    { key: 'loss', label: 'Est. loss (%)', type: 'number', width: '9%' },
+    { key: 'remaining', label: 'Prove-up UT (mm)', type: 'number', width: '10%' },
+    { key: 'result', label: 'Result', type: 'select', options: ['Accept', 'Monitor', 'Repair', 'Reject', 'Not tested'], width: '11%' },
+    { key: 'comment', label: 'Comment' },
+  ],
+};
+
+TEMPLATES.push(UT_WELD, ET_SURFACE, MFL_FLOOR);
+
+// Results that count against the item (shown red; summarised on the report).
+export const isBadResult = (v: unknown) => v === 'Reject' || v === 'Repair';
+
 export const templateFor = (key: string) => TEMPLATES.find((t) => t.key === key) ?? TEMPLATES[0];
 export const templatesFor = (method: string) => TEMPLATES.filter((t) => t.method === method);
 

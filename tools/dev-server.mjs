@@ -31,6 +31,8 @@ export const ANON_KEY = 'fieldtrace-local-anon-key';
 if (!DB_URL) { console.error('--db-url required'); process.exit(1); }
 
 const pool = new pg.Pool({ connectionString: DB_URL, max: 10 });
+// Connections closed by the database (e.g. a reset) are dropped and replaced, not fatal.
+pool.on('error', (e) => console.warn(`[db] idle connection closed: ${e.message}`));
 pg.types.setTypeParser(1082, (v) => v); // date stays 'YYYY-MM-DD'
 
 // ---------------------------------------------------------------------------

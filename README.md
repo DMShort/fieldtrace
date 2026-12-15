@@ -72,7 +72,10 @@ docs/                Architecture, deployment options
 - [x] **Reports** — one combined job report (or one per technique) from completed worksheets;
       submit → review/return → issue → revise, enforced by the database; issued copies frozen with a
       fingerprint; clean A4 client copy (report only) to print or save as PDF
-- [ ] More worksheet templates (UT weld, ET, MFL tank floor, RT) · Photos · Equipment & consumables screens · Company limits editor · Timesheets · Raw data · Quotes/invoices · File uploads · Sales page + demo
+- [x] Worksheet templates: UT thickness, UT weld, MT, PT, VT, ET surface, MFL tank floor
+- [x] Equipment & consumables register — calibration history, assign/return, quarantine with reasons, batches with expiry
+- [x] Company test-condition limits — tighten, add or (flagged) loosen per field, with reasons, audited
+- [ ] Photos · RT / tube ET / PAUT templates · Timesheets · Quotes & invoices · Sales page + demo · Timesheets · Raw data · Quotes/invoices · File uploads · Sales page + demo
 
 ## Running locally
 
@@ -117,8 +120,7 @@ can't renew anyone; if it leaks, anyone can make keys.
 PGADMIN=postgres://postgres@localhost:5432 supabase/tests/run.sh   # database: security, audit chain, licences, report workflow
 cd app && npm test                                                  # readings parsing / numbering
 PGADMIN=postgres://postgres@localhost:5432 tools/dev-reset.sh      # fresh demo database, then start the dev server
-python app/tests/e2e/job_pack.py                                    # browser: job pack, field changes, PT worksheet
-python app/tests/e2e/combined_report.py                             # browser: combined report → issue → PDF → revise
+PGADMIN=postgres://postgres@localhost:5432 app/tests/e2e/run_all.sh  # every browser test, each on fresh demo data
 ```
 
 ## Deploy (hosted)

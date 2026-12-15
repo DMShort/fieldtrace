@@ -37,6 +37,9 @@ begin
     (co, t2,  'ISO 9712 (AINDT)', 'PT', 2, 'Multi-sector', 'AU-2-3303', current_date - 300, current_date + 1500),
     (co, mgr, 'ISO 9712 (AINDT)', 'PT', 3, 'Multi-sector', 'AU-3-1003', current_date - 700, current_date + 1100),
     (co, mgr, 'ISO 9712 (AINDT)', 'VT', 2, 'Welds',        'AU-2-1004', current_date - 700, current_date + 1100),
+    (co, mgr, 'ISO 9712 (AINDT)', 'MFL', 3, 'Tank floors', 'AU-3-1005', current_date - 700, current_date + 1100),
+    (co, mgr, 'ISO 9712 (AINDT)', 'ET', 3, 'Multi-sector', 'AU-3-1006', current_date - 700, current_date + 1100),
+    (co, t2,  'ISO 9712 (AINDT)', 'MFL', 2, 'Tank floors', 'AU-2-3305', current_date - 300, current_date + 1500),
     (co, t3,  'PCN',              'MT', 2, 'Welds',        'PCN-77881', current_date - 400, current_date + 1400),
     (co, t3,  'PCN',              'PT', 2, 'Welds',        'PCN-77882', current_date - 400, current_date + 1400);
 
@@ -82,6 +85,11 @@ begin
     (co, 'Non-aqueous developer', 'Example Chem', '{PT}', 'DEV-1180', current_date - 5),
     (co, 'Black magnetic ink', 'Example Chem', '{MT}', 'MI-7731', current_date + 380),
     (co, 'White contrast paint', 'Example Chem', '{MT}', 'WCP-2210', current_date + 380);
+  insert into public.equipment (company_id, category, make, model, serial_no, asset_no, method_codes) values
+    (co, 'MFL scanner', 'Example Instruments', 'Floormap-X', 'FMX-2207', 'CN-030', '{MFL}'),
+    (co, 'Calibration plate', 'In-house', '6 mm, 20/40/60% pits', 'CP-02', 'CN-CP-02', '{MFL}');
+  insert into public.calibrations (company_id, equipment_id, calibrated_on, due_on, provider, cert_number)
+    select co, id, current_date - 90, current_date + 275, 'Perth Cal Lab', 'PCL-55900' from public.equipment where serial_no in ('FMX-2207', 'CP-02') and company_id = co;
   insert into public.equipment (company_id, category, make, model, serial_no, asset_no, method_codes)
     values (co, 'Light meter', 'Example Instruments', 'LM-2', 'LM2-7781', 'CN-020', '{MT,PT,VT}');
   insert into public.calibrations (company_id, equipment_id, calibrated_on, due_on, provider, cert_number)
@@ -103,7 +111,10 @@ begin
     (co, 'MT — structural welds, AS/NZS 1554.1 SP', 'MT', 'mt_results', 'AS/NZS 1554.1', 'CN-MT-001 Rev 5', 'AS/NZS 1554.1 Table 7.4 (SP)', '100% of welds listed'),
     (co, 'MT — pressure welds, AS 4037', 'MT', 'mt_results', 'AS 4037', 'CN-MT-001 Rev 5', 'AS 4037 Table 9.1', '100%'),
     (co, 'PT — stainless / non-magnetic welds', 'PT', 'pt_results', 'AS 2062', 'CN-PT-001 Rev 2', 'AS 4037 Table 9.1', '100% of welds listed'),
-    (co, 'VT — weld visual, AS/NZS 1554.1', 'VT', 'vt_results', 'AS/NZS 1554.1', 'CN-VT-001 Rev 1', 'AS/NZS 1554.1 Table 6.2', '100%');
+    (co, 'VT — weld visual, AS/NZS 1554.1', 'VT', 'vt_results', 'AS/NZS 1554.1', 'CN-VT-001 Rev 1', 'AS/NZS 1554.1 Table 6.2', '100%'),
+    (co, 'UT — butt welds, AS 2207', 'UT', 'ut_weld', 'AS 2207', 'CN-UT-004 Rev 2', 'AS/NZS 1554.1 Table 7.4 (SP)', '100% of welds listed'),
+    (co, 'ET — surface welds, through coating', 'ET', 'et_surface', 'AS ISO 17643', 'CN-ET-001 Rev 1', 'Client spec — report all linear indications', '100% of welds listed'),
+    (co, 'MFL — tank floor scan', 'MFL', 'mfl_floor', 'EEMUA 159 / API 653', 'CN-MFL-001 Rev 3', 'Report ≥ 20% wall loss; prove up by UT', '100% scannable floor');
 
   -- Job pack for the digester job
   insert into public.job_pack_items (company_id, job_id, seq, method_code, template, scope, standard, procedure, acceptance, extent) values

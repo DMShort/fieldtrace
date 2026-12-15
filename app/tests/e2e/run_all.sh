@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Runs every browser test, each on freshly reset demo data.
+#   PGADMIN=postgres://postgres@localhost:5432 app/tests/e2e/run_all.sh   (dev server must be running on that DB)
+set -uo pipefail
+cd "$(dirname "$0")/../../.."
+DB="${FT_DB:-fieldtrace_dev}"
+fail=0
+run() { PGADMIN="$PGADMIN" tools/dev-reset.sh "$DB" >/dev/null; for t in "$@"; do printf '%-22s ' "$t"; python3 "app/tests/e2e/$t.py" 2>&1 | tail -1; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done; }
+run job_pack combined_report     # combined_report continues from job_pack
+run equipment
+run limits
+run mfl_floor
+exit $fail

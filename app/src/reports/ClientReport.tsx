@@ -2,7 +2,7 @@ import { Link, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useLoad } from '../lib/data';
 import { fmtDate } from '../lib/format';
-import { num, readingStatus, templateFor } from './templates';
+import { isBadResult, num, readingStatus, templateFor } from './templates';
 import type { Issue, Snapshot, SnapshotSection } from './types';
 import './client-report.css';
 
@@ -106,8 +106,9 @@ function sectionResult(x: SnapshotSection) {
     const below = x.rows.filter((r) => readingStatus(num(r.value), num(x.content.nominal), min) === 'below_min').length;
     return min === null ? `${x.rows.length} readings` : below ? `${below} below minimum` : 'All acceptable';
   }
-  const rej = x.rows.filter((r) => r.result === 'Reject').length;
-  return rej ? `${rej} reject${rej > 1 ? 's' : ''}` : 'All acceptable';
+  const rej = x.rows.filter((r) => isBadResult(r.result)).length;
+  const mon = x.rows.filter((r) => r.result === 'Monitor').length;
+  return rej ? `${rej} reject${rej > 1 ? 's' : ''} / repair` : mon ? `${mon} to monitor` : 'All acceptable';
 }
 
 function Section({ n, x }: { n: number | null; x: SnapshotSection }) {
@@ -152,7 +153,7 @@ function Section({ n, x }: { n: number | null; x: SnapshotSection }) {
           })}</tbody></table>
       </> : (
         <table className="p-table"><thead><tr><th>#</th>{t.columns.map((col) => <th key={col.key}>{col.label}</th>)}</tr></thead>
-          <tbody>{x.rows.map((r, k) => <tr key={k} className={r.result === 'Reject' ? 'p-low' : ''}><td>{k + 1}</td>{t.columns.map((col) => <td key={col.key}>{String(r[col.key] ?? '')}</td>)}</tr>)}</tbody></table>
+          <tbody>{x.rows.map((r, k) => <tr key={k} className={isBadResult(r.result) ? 'p-low' : ''}><td>{k + 1}</td>{t.columns.map((col) => <td key={col.key}>{String(r[col.key] ?? '')}</td>)}</tr>)}</tbody></table>
       )}
       {c.summary ? <p className="p-text p-note"><b>Results:</b> {String(c.summary)}</p> : null}
       {c.limitations ? <p className="p-text p-note"><b>Limitations:</b> {String(c.limitations)}</p> : null}

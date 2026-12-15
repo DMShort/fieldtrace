@@ -27,3 +27,8 @@ echo "── company limits"
 fresh ft_test_limits
 psql "$BASE/ft_test_limits" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql
 psql "$BASE/ft_test_limits" -X -q -f supabase/tests/limits.sql 2>&1 | grep -v '^$'
+
+echo "── UT weld / ET / MFL templates"
+fresh ft_test_templates
+psql "$BASE/ft_test_templates" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql
+psql "$BASE/ft_test_templates" -X -q -f supabase/tests/templates.sql 2>&1 | grep -v '^$'

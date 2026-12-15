@@ -5,7 +5,7 @@ import { useSession } from '../lib/session';
 import { useLoad, friendlyError, voidRecord } from '../lib/data';
 import { fmtDate, fmtDateTime } from '../lib/format';
 import { Badge, Empty, ErrorNote, Field, Modal, PageHeader } from '../components/ui';
-import { nextLocations, num, parsePaste, readingStatus, ruleHint, templateFor, type TemplateRule, type WorksheetTemplate } from './templates';
+import { isBadResult, nextLocations, num, parsePaste, readingStatus, ruleHint, templateFor, type TemplateRule, type WorksheetTemplate } from './templates';
 import type { Row, Worksheet, WsConsumable, WsEquipment } from './types';
 
 // Results for one job-pack item, filled in on site.
@@ -363,7 +363,7 @@ function ResultsGrid({ ws, template, rows, locked, onChange }: { ws: Worksheet; 
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { ref, onKey } = useGridNav();
-  const rejects = rows.filter((r) => r.data.result === 'Reject').length;
+  const rejects = rows.filter((r) => isBadResult(r.data.result)).length;
   async function add(n: number) {
     setBusy(true);
     const { error } = await insertRows(ws, rows, Array.from({ length: n }, () => ({})));
@@ -381,12 +381,12 @@ function ResultsGrid({ ws, template, rows, locked, onChange }: { ws: Worksheet; 
           <button className="ghost small" disabled={busy} onClick={() => add(1)}>+ 1 row</button>
         </div>}</div>
       <div className="summary"><span>Items <b>{rows.length}</b></span><span>Accepted <b>{rows.filter((r) => r.data.result === 'Accept').length}</b></span>
-        <span>Rejected <b className={rejects ? 'bad' : ''}>{rejects}</b></span>{rejects > 0 && <Badge tone="bad">{rejects} reject{rejects > 1 ? 's' : ''}</Badge>}</div>
+        <span>Rejected <b className={rejects ? 'bad' : ''}>{rejects}</b></span>{rejects > 0 && <Badge tone="bad">{rejects} reject{rejects > 1 ? 's' : ''}{template.key === 'mfl_floor' ? ' / repair' : ''}</Badge>}</div>
       {rows.length === 0 ? <Empty>No results yet. Add a row per weld or item tested.</Empty> : (
         <table className="tbl grid">
           <thead><tr><th>#</th>{template.columns.map((c) => <th key={c.key} style={{ width: c.width }}>{c.label}</th>)}<th></th></tr></thead>
           <tbody ref={ref}>{rows.map((row, i) => (
-            <tr key={row.id} className={row.data.result === 'Reject' ? 'lowrow' : ''}>
+            <tr key={row.id} className={isBadResult(row.data.result) ? 'lowrow' : ''}>
               <td className="muted">{i + 1}</td>
               {template.columns.map((c) => (
                 <td key={c.key}>{c.type === 'select'
