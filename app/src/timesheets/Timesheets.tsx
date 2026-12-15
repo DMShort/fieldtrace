@@ -170,10 +170,11 @@ function Timer({ running, jobs, jobName, onChange }: { running: TimeEntry | null
     setErr(null);
     const def = ACTIVITIES.find((x) => x.key === a)!;
     if (def.needsJob && !job) { setErr(`Pick the job for ${def.label.toLowerCase()} time.`); return; }
-    const { error } = await supabase.rpc('start_activity', { p_activity: a, p_job: def.needsJob || a === 'standby' ? job || null : null });
+    // No time sent: the server clock is used. With no signal the tap is queued with the time on this device.
+    const { error } = await supabase.rpc('start_activity_at', { p_activity: a, p_job: def.needsJob || a === 'standby' ? job || null : null, p_at: null });
     if (error) setErr(friendlyError(error.message)); else onChange();
   }
-  async function stop() { const { error } = await supabase.rpc('stop_activity'); if (error) setErr(error.message); else onChange(); }
+  async function stop() { const { error } = await supabase.rpc('stop_activity_at', { p_at: null }); if (error) setErr(error.message); else onChange(); }
   const rj = running?.job_id ? jobName.get(running.job_id) : null;
 
   return (

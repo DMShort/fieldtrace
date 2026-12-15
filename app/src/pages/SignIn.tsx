@@ -40,6 +40,7 @@ export default function SignIn() {
         <button type="button" className="linklike small" onClick={forgot}>Forgot password?</button>
         {msg && <p className="msg">{msg}</p>}
         <p className="muted small">Accounts are set up by your company administrator.</p>
+        {getConfig().mode === 'hosted' && <p className="small"><a href="/welcome">New to Fieldtrace? See what it does and try the demo →</a></p>}
         {getConfig().mode !== 'hosted' && (
           <button type="button" className="ghost small" onClick={() => { forgetConnection(); location.reload(); }}>Use a different database</button>
         )}

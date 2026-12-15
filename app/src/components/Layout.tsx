@@ -5,7 +5,7 @@ import { SyncChip } from './Offline';
 import { useSyncStatus } from '../lib/offline';
 
 export default function Layout() {
-  const { current, memberships, setCurrentCompany, hasModule, hasRole, signOut, mode, licence } = useSession();
+  const { current, memberships, setCurrentCompany, hasModule, hasRole, signOut, mode, licence, isVendor } = useSession();
   const loc = useLocation();
   const sync = useSyncStatus();
   const needsSetup = hasRole('admin') && !current?.company.setup_completed_at && loc.pathname !== '/setup';
@@ -39,6 +39,7 @@ export default function Layout() {
         {hasRole('admin', 'manager', 'reviewer') && <NavLink to="/limits">Test limits</NavLink>}
         {hasRole('admin', 'manager', 'reviewer') && <NavLink to="/audit">Audit trail</NavLink>}
         {hasRole('admin') && <NavLink to="/licence">Licence</NavLink>}
+        {isVendor && <><div className="navhead">DS Technical</div><NavLink to="/vendor">Vendor console</NavLink></>}
       </nav>
       <main className="content">
         {needsSetup && <div className="banner">Finish setting up {current?.company.name}. <Link to="/setup">Start company setup →</Link></div>}

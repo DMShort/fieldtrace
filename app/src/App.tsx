@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { SessionProvider, useSession } from './lib/session';
 import Layout from './components/Layout';
 import SignIn from './pages/SignIn';
@@ -24,12 +24,18 @@ import Commercial from './commercial/Commercial';
 import QuotePage from './commercial/QuotePage';
 import InvoicePage from './commercial/InvoicePage';
 import CommercialPrint from './commercial/Paper';
+import Sales from './sales/Sales';
+import Vendor from './vendor/Vendor';
 
 function Routed() {
-  const { session, loading, current, hasRole } = useSession();
+  const { session, loading, current, hasRole, isVendor } = useSession();
+  const loc = useLocation();
+  // The public sales page works signed in or out.
+  if (loc.pathname === '/welcome') return <Sales />;
   if (location.pathname === '/set-password' && !loading) return <SetPassword />;
   if (loading) return <div className="center muted">Loading…</div>;
   if (!session) return <SignIn />;
+  if (!current && isVendor) return <Routes><Route path="*" element={<Vendor standalone />} /></Routes>;
   if (!current) return <div className="center"><p>Your account isn't linked to a company yet. Ask your administrator for an invite.</p></div>;
   const admin = hasRole('admin');
   const manager = hasRole('admin', 'manager', 'reviewer');
@@ -62,6 +68,7 @@ function Routed() {
         {manager && <Route path="library" element={<Library />} />}
         {manager && <Route path="limits" element={<Limits />} />}
         {admin && <Route path="licence" element={<Licence />} />}
+        {isVendor && <Route path="vendor" element={<Vendor />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

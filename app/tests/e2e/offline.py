@@ -70,14 +70,22 @@ async def main():
         check('nothing reached the server yet', psql(f"select count(*) from public.worksheet_rows where worksheet_id = '{ws}'") == '0')
         await pg.screenshot(path=f'{SHOTS}/offline-worksheet.png', full_page=True)
 
+        # Timesheet clock with no signal: device time
+        await pg.goto(f'{B}/timesheets'); await pg.wait_for_selector('.ts-buttons', timeout=15000)
+        await pg.locator('.ts-controls select').select_option(job)
+        await pg.click('.ts-buttons >> text=On site'); await pg.wait_for_timeout(800)
+        t1 = await pg.evaluate('Date.now()')
+        check('clock starts with no signal', 'On site' in await pg.inner_text('.ts-now') and 'Stop' in await pg.inner_text('.ts-now'), await pg.inner_text('.ts-now'))
+        await pg.wait_for_timeout(2500)
+        await pg.click('.ts-now >> text=Stop'); await pg.wait_for_timeout(800)
+        check('clock stops with no signal', 'Not on the clock' in await pg.inner_text('.ts-now'))
         # Online-only step
-        await pg.goto(f'{B}/timesheets'); await pg.wait_for_timeout(1500)
-        b = pg.locator('.ts-buttons button').first
-        if await b.count():
-            await b.click(); await pg.wait_for_timeout(800)
-            check('online-only step says it needs a connection', 'needs a connection' in await pg.inner_text('body'))
-        else:
-            check('online-only step says it needs a connection', False, 'no start button')
+        await pg.click('button:has-text("Add time")'); await pg.wait_for_selector('.modal')
+        await pg.locator(f'.modal select:has(option[value="{job}"])').select_option(job)
+        await pg.locator('.modal input[type=date]').fill('2026-12-01')
+        await pg.click('.modal-foot button:last-child'); await pg.wait_for_timeout(800)
+        check('online-only step says it needs a connection', 'needs a connection' in await pg.inner_text('.modal'), await pg.inner_text('.modal'))
+        await pg.click('.modal-foot >> text=Cancel')
 
         # Reload with no signal
         await pg.goto(f'{B}/worksheets/{ws}'); await pg.wait_for_selector('text=Thickness readings', timeout=15000); await pg.wait_for_timeout(800)
@@ -90,6 +98,10 @@ async def main():
         await pg.wait_for_timeout(800)
         got = psql(f"select string_agg(data->>'value', ',' order by seq) from public.worksheet_rows where worksheet_id = '{ws}' and voided_at is null")
         check('synced: all 5 readings in order', [float(x) for x in got.split(',')] == [float(x) for x in vals], got)
+        clk = psql(f"""select activity || '|' || round(extract(epoch from ended_at - started_at)) || '|' || (abs(extract(epoch from started_at) * 1000 - {t1}) < 5000)
+                        from public.time_entries t join public.company_members m on m.id = t.member_id
+                       where m.invite_email = 'casey@demo.fieldtrace' and t.voided_at is null order by t.created_at desc limit 1""").split('|')
+        check('synced: clock entry kept the phone\'s start and stop times', clk[0] == 'on_site' and 2 <= int(clk[1]) <= 6 and clk[2] == 'true', clk)
         check('synced: comment kept', psql(f"select data->>'comment' from public.worksheet_rows where worksheet_id = '{ws}' and seq = 3") == 'Pitting near weld')
         a = psql(f"select path || '|' || sha256 from public.attachments where worksheet_id = '{ws}'").split('|')
         fpath = os.path.join(FILES, 'company-files', a[0]) if len(a) == 2 else ''

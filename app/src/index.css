@@ -265,3 +265,20 @@ tr.detail > td { background: var(--panel2); }
   .topbar .company { display: none; }
   .topbar .chip.sync { font-size: 12px; padding: 3px 8px; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
 }
+/* Vendor console */
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.modchip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: rgba(47, 181, 163, .15); color: var(--accent); white-space: nowrap; }
+.modchip.off { background: var(--panel2); color: var(--muted); text-decoration: line-through; }
+.modchip.expired { background: rgba(224, 87, 79, .15); color: var(--bad); }
+.modpick { border: 0; padding: 0; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 6px 16px; } .modpick legend { color: var(--muted); font-size: 14px; margin-bottom: 4px; }
+.chk { display: inline-flex; gap: 6px; align-items: center; }
+.vmods input[type=date] { padding: 4px 6px; } .vmods input.num { width: 70px; }
+.keyload { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0 12px; }
+.keyout textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; }
+.enq-item { border-top: 1px solid var(--line); padding: 12px 0; } .enq-item.closed { opacity: .6; }
+.enq-head { display: flex; gap: 8px; align-items: center; } .enq-item .actions input { flex: 1; }
+.vendor-standalone .topbar { position: static; height: 56px; }
+.notice { background: rgba(47, 181, 163, .1); border: 1px solid var(--accent); border-radius: 8px; padding: 8px 12px; }
+
+label.chk, .chk { display: inline-flex; flex-direction: row; gap: 6px; align-items: center; color: var(--text); white-space: nowrap; }
+label.chk input { width: auto; }

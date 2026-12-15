@@ -19,4 +19,5 @@ run photos
 run invites
 run commercial
 run offline
+run sales
 exit $fail

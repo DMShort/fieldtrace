@@ -52,3 +52,8 @@ echo "── commercial"
 fresh ft_test_commercial
 psql "$BASE/ft_test_commercial" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql
 psql "$BASE/ft_test_commercial" -X -q -f supabase/tests/commercial.sql 2>&1 | grep -v '^$'
+
+echo "── sales / demo / vendor"
+fresh ft_test_sales
+psql "$BASE/ft_test_sales" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql
+psql "$BASE/ft_test_sales" -X -q -f supabase/tests/sales.sql 2>&1 | grep -v '^$'

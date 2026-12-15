@@ -1,5 +1,5 @@
 // Fieldtrace: email a person an invite to set their password.
-// POST { member_id, redirect_to } with the manager's sign-in token.
+// POST { member_id, redirect_to, vendor? } with the manager's (or DS Technical's, vendor: true) sign-in token.
 // 1. As the manager: public.mark_invited() checks they may invite this person and records it (audit trail).
 // 2. As the server: Supabase Auth sends the invite email. If the person already has an account
 //    in this project, no email is needed — they sign in with it and are linked automatically.
@@ -20,12 +20,13 @@ Deno.serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL")!, anon = Deno.env.get("SUPABASE_ANON_KEY")!, service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const authHeader = req.headers.get("Authorization") ?? "";
   if (!authHeader) return json({ error: "Sign in first." }, 401);
-  let body: { member_id?: string; redirect_to?: string };
+  let body: { member_id?: string; redirect_to?: string; vendor?: boolean };
   try { body = await req.json(); } catch { return json({ error: "Bad request." }, 400); }
   if (!body.member_id) return json({ error: "Who to invite?" }, 400);
 
   const asCaller = createClient(url, anon, { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false } });
-  const { data: email, error } = await asCaller.rpc("mark_invited", { p_member: body.member_id });
+  // DS Technical inviting a new customer's admin, or a manager inviting their own people.
+  const { data: email, error } = await asCaller.rpc(body.vendor ? "vendor_mark_invited" : "mark_invited", { p_member: body.member_id });
   if (error || !email) return json({ error: error?.message ?? "Not allowed." }, 403);
 
   let redirectTo: string | undefined;

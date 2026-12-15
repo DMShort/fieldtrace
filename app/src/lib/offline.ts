@@ -50,6 +50,8 @@ const READ_RPCS = new Set(['effective_rules', 'worksheet_problems', 'worksheet_l
 export const FIELD_TABLES = new Set(['worksheet_rows', 'worksheets', 'worksheet_equipment', 'worksheet_consumables', 'attachments']);
 /** Lists that can show a row added offline straight away (no joined fields needed). */
 const APPEND_TABLES = new Set(['worksheet_rows', 'attachments']);
+/** Timesheet clock taps: queued with no signal and sent with the time on the device. */
+const CLOCK_RPCS = new Set(['start_activity_at', 'stop_activity_at']);
 
 interface Cached { body: string | Blob; type: string; status: number; at: number }
 interface OutItem { seq?: number; at: string; method: string; url: string; headers: Record<string, string>; body: string | ArrayBuffer | null; label: string; error?: string }
@@ -141,7 +143,8 @@ async function doFetch(input: RequestInfo | URL, init: RequestInit): Promise<Res
     }
   }
 
-  const queueable = (p.table && FIELD_TABLES.has(p.table) && ['POST', 'PATCH'].includes(method)) || (p.storage && method === 'POST');
+  const queueable = (p.table && FIELD_TABLES.has(p.table) && ['POST', 'PATCH'].includes(method)) || (p.storage && method === 'POST')
+    || (p.rpc && CLOCK_RPCS.has(p.rpc) && method === 'POST');
   if (!queueable) {
     try { return await realFetch(input, init); } catch (e) {
       if (!isNetErr(e)) throw e;
@@ -167,9 +170,13 @@ async function doFetch(input: RequestInfo | URL, init: RequestInit): Promise<Res
       set({ online: false });
     }
   }
-  const item: OutItem = { at: new Date().toISOString(), method, url, headers: hdr, body, label: describe(p, method, body) };
+  const at = new Date().toISOString();
+  if (p.rpc && typeof body === 'string') {   // clock tap: the device time is the time of the tap
+    try { const b = JSON.parse(body); if (!b.p_at) b.p_at = at; body = JSON.stringify(b); } catch { /* */ }
+  }
+  const item: OutItem = { at, method, url, headers: hdr, body, label: describe(p, method, body) };
   await idb.put('outbox', item);
-  await patchCache(p, method, body);
+  if (p.rpc) await patchClock(p.rpc, body as string, at); else await patchCache(p, method, body);
   await refreshCounts();
   return synthetic(p, method, body, hdr);
 }
@@ -184,12 +191,15 @@ function withIds(body: string) {
 
 function describe(p: ReturnType<typeof parse>, method: string, body: unknown) {
   if (p.storage) return 'Photo / file upload';
+  if (p.rpc === 'start_activity_at') { let a = ''; try { a = String(JSON.parse(String(body)).p_activity).replace('_', ' '); } catch { /* */ } return `Timesheet: started ${a}`; }
+  if (p.rpc === 'stop_activity_at') return 'Timesheet: stopped the clock';
   const what = ({ worksheet_rows: 'result row', worksheets: 'worksheet details', worksheet_equipment: 'equipment', worksheet_consumables: 'consumable', attachments: 'photo details' } as Record<string, string>)[p.table!] ?? p.table!;
   let n = 1; try { const v = JSON.parse(String(body)); if (Array.isArray(v)) n = v.length; } catch { /* */ }
   return `${method === 'POST' ? 'Added' : 'Changed'} ${n > 1 ? `${n} ${what}s` : what}`;
 }
 
 function synthetic(p: ReturnType<typeof parse>, method: string, body: unknown, h: Record<string, string>) {
+  if (p.rpc) return p.rpc === 'start_activity_at' ? json(crypto.randomUUID()) : new Response(null, { status: 204 });
   if (p.storage) return json({ Key: `${p.storage.bucket}/${p.storage.path}`, Id: p.storage.path }, 200);
   const rep = (h['prefer'] ?? '').includes('return=representation');
   if (!rep) return new Response(null, { status: method === 'POST' ? 201 : 204 });
@@ -222,6 +232,29 @@ async function patchCache(p: ReturnType<typeof parse>, method: string, body: unk
       if (add.length) { data = [...data, ...add]; changed = true; }
     }
     if (changed) await idb.put('cache', { ...c, body: JSON.stringify(data) }, k);
+  }
+}
+
+/** Show a clock tap made offline in the saved timesheet lists: close what's running, add the new entry. */
+async function patchClock(rpc: string, body: string, at: string) {
+  let b: { p_activity?: string; p_job?: string | null; p_notes?: string | null; p_at?: string } = {};
+  try { b = JSON.parse(body); } catch { return; }
+  const when = b.p_at ?? at;
+  const keys = (await idb.keys('cache')).map(String).filter((k) => k.startsWith('GET ') && parse(k.slice(4)).table === 'time_entries');
+  for (const k of keys) {
+    const c = await idb.get<Cached>('cache', k); if (!c || typeof c.body !== 'string') continue;
+    let data: Record<string, unknown>[]; try { data = JSON.parse(c.body); } catch { continue; }
+    if (!Array.isArray(data)) continue;
+    const u = new URL(k.slice(4));
+    const runningOnly = u.searchParams.get('ended_at') === 'is.null';
+    const member = u.searchParams.get('member_id')?.replace(/^eq\./, '');
+    data = data.map((r) => (r.ended_at == null ? { ...r, ended_at: when } : r));
+    if (runningOnly) data = data.filter((r) => r.ended_at == null);
+    if (rpc === 'start_activity_at' && member) {
+      data.push({ id: crypto.randomUUID(), member_id: member, activity: b.p_activity, job_id: b.p_job ?? null, notes: b.p_notes ?? null,
+        started_at: when, ended_at: null, status: 'open', source: 'timer', voided_at: null, _offline: true });
+    }
+    await idb.put('cache', { ...c, body: JSON.stringify(data) }, k);
   }
 }
 

@@ -1,0 +1,39 @@
+.sales { max-width: 1120px; margin: 0 auto; padding: 0 20px 40px; }
+.s-top { display: flex; align-items: center; gap: 20px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.s-top .brand { font-weight: 700; font-size: 18px; } .s-top .brand .mark { color: var(--accent); }
+.s-top nav { display: flex; gap: 18px; flex: 1; justify-content: flex-end; } .s-top nav a { color: var(--muted); }
+.btn { display: inline-block; background: var(--accent); color: #062420; border-radius: 8px; padding: 10px 16px; font-weight: 600; text-decoration: none; border: 1px solid var(--accent); }
+.btn.ghost { background: transparent; color: var(--text); border-color: var(--line); }
+.btn.small { padding: 6px 12px; font-size: 14px; }
+.s-hero { display: grid; grid-template-columns: 1.3fr 1fr; gap: 40px; padding: 56px 0 32px; align-items: center; }
+.s-kicker { color: var(--accent); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; font-size: 13px; margin: 0 0 8px; }
+.s-hero h1 { font-size: 44px; line-height: 1.1; margin: 0 0 16px; letter-spacing: -.02em; }
+.s-lead { font-size: 18px; color: var(--muted); line-height: 1.55; margin: 0 0 24px; }
+.s-cta { display: flex; gap: 12px; flex-wrap: wrap; }
+.s-proof { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.s-proof li { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; color: var(--muted); font-size: 14px; }
+.s-proof b { display: block; color: var(--text); font-size: 15px; margin-bottom: 2px; }
+.s-flow { display: flex; gap: 8px; padding: 8px 0 24px; flex-wrap: wrap; }
+.s-step { flex: 1; min-width: 120px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 10px 14px; display: flex; gap: 10px; align-items: center; font-weight: 600; }
+.s-step span { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #062420; display: grid; place-items: center; font-size: 13px; }
+.s-sec { padding: 40px 0 8px; } .s-sec h2 { font-size: 28px; margin: 0 0 12px; letter-spacing: -.01em; }
+.s-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 16px; }
+.s-demo { text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; color: var(--text); display: grid; gap: 8px; cursor: pointer; font: inherit; }
+.s-demo:hover { border-color: var(--accent); } .s-demo span { color: var(--muted); font-size: 14px; } .s-demo em { color: var(--accent); font-style: normal; font-weight: 600; }
+.s-mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin-top: 16px; }
+.s-mod, .s-dep, .s-trace .s-grid3 > div { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+.s-mod h3, .s-dep h3, .s-trace h3 { margin: 0 0 6px; font-size: 18px; } .s-mod p, .s-dep p, .s-trace p { color: var(--muted); margin: 0 0 8px; line-height: 1.5; }
+.s-mod ul { margin: 8px 0 0; padding-left: 18px; color: var(--text); font-size: 14px; line-height: 1.6; }
+.s-tag { margin-left: 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; background: var(--accent); color: #062420; border-radius: 6px; padding: 2px 6px; vertical-align: middle; }
+.s-price { width: 100%; max-width: 560px; border-collapse: collapse; margin: 20px 0 8px; }
+.s-price th, .s-price td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); } .s-price th { color: var(--muted); font-weight: 500; font-size: 14px; }
+.s-form { max-width: 720px; display: grid; gap: 12px; } .s-form label { display: grid; gap: 4px; }
+.s-modpick { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; } .s-modpick legend { color: var(--muted); margin-bottom: 6px; font-size: 14px; }
+.s-modpick .chk { display: flex; gap: 6px; align-items: center; }
+.s-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.s-thanks { max-width: 720px; }
+.s-foot { border-top: 1px solid var(--line); margin-top: 48px; padding-top: 18px; color: var(--muted); font-size: 14px; }
+@media (max-width: 820px) {
+  .s-hero { grid-template-columns: 1fr; padding-top: 32px; } .s-hero h1 { font-size: 32px; }
+  .s-grid3 { grid-template-columns: 1fr; } .s-top nav { display: none; } .s-top .brand { flex: 1; }
+}

@@ -3,9 +3,9 @@ import { supabase } from './supabase';
 export type InviteResult = { status: 'sent' | 'exists'; dev_link?: string };
 
 /** Email a person a link to set their password (managers only — checked on the server). */
-export async function sendInvite(memberId: string): Promise<InviteResult> {
+export async function sendInvite(memberId: string, vendor = false): Promise<InviteResult> {
   const { data, error } = await supabase.functions.invoke('invite-member', {
-    body: { member_id: memberId, redirect_to: `${location.origin}/set-password` },
+    body: { member_id: memberId, redirect_to: `${location.origin}/set-password`, ...(vendor ? { vendor: true } : {}) },
   });
   if (error) {
     let msg = error.message;

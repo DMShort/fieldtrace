@@ -26,7 +26,7 @@ server, not the local option.
 - Project: **ISO-DRAWER** (`pdubrlbjakmtyqkoeugl`, London region). It also holds
   the DS Tools tables, so Fieldtrace shares it for testing only; move to its own
   Sydney project before any real company data.
-- Migrations 1–13 applied through the Supabase connector, recorded as
+- Migrations 1–20 applied through the Supabase connector, recorded as
   `ft_<file name>`. A fingerprint of every function, view, policy, trigger,
   column and default rule matched the locally tested build exactly.
 - Shared-project safety: the void-stamp triggers only attach to tables with a

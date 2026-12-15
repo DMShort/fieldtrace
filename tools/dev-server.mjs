@@ -140,7 +140,10 @@ async function functions(req, res, path) {
   if (!verifyJwt((req.headers.authorization ?? '').replace(/^Bearer /i, ''))) return send(res, 401, { error: 'Sign in first.' });
   const body = await readBody(req);
   let email;
-  await withRole(req, async (c) => { email = (await c.query('select public.mark_invited($1) as e', [body.member_id])).rows[0].e; });
+  const fn = body.vendor ? 'public.vendor_mark_invited' : 'public.mark_invited';
+  try {
+    await withRole(req, async (c) => { email = (await c.query(`select ${fn}($1) as e`, [body.member_id])).rows[0].e; });
+  } catch (e) { return send(res, 403, { error: e.message }); }
   const existing = (await pool.query('select * from auth.users where lower(email) = lower($1)', [email])).rows[0];
   if (existing) return send(res, 200, { status: 'exists' });
   const { rows } = await pool.query('insert into auth.users (email, encrypted_password) values (lower($1), $2) returning *', [email, hashPassword(randomBytes(24).toString('hex'))]);
@@ -271,8 +274,10 @@ async function rest(req, res, path, url, client) {
     if (!proc) throw httpErr(404, 'PGRST202', `Function public.${fn} not found`);
     const args = Object.entries(body).map(([k, v]) => {
       const i = (proc.proargnames ?? []).indexOf(k);
-      params.push(v !== null && typeof v === 'object' ? JSON.stringify(v) : v);
-      return `${ident(k)} := $${params.length}::${proc.types[i] ?? 'text'}`;
+      const t = proc.types[i] ?? 'text';
+      // Arrays for array parameters go as Postgres arrays (as PostgREST does); other objects as JSON.
+      params.push(Array.isArray(v) && t.endsWith('[]') ? v : v !== null && typeof v === 'object' ? JSON.stringify(v) : v);
+      return `${ident(k)} := $${params.length}::${t}`;
     }).join(', ');
     const call = `public.${ident(fn)}(${args})`;
     if (proc.proretset || proc.ret === 'record') return finish(`select * from ${call}`);

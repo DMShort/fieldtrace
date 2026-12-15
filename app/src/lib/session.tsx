@@ -29,6 +29,8 @@ interface Ctx {
   licence: { payload: LicencePayload; expired: boolean } | null;
   refreshModules: () => void;
   refreshMe: () => Promise<void>;
+  /** DS Technical staff: sees the vendor console. */
+  isVendor: boolean;
 }
 
 const SessionContext = createContext<Ctx | null>(null);
@@ -41,6 +43,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [modules, setModules] = useState<Set<ModuleKey>>(new Set(['reports']));
   const [licence, setLicence] = useState<Ctx['licence']>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [isVendor, setIsVendor] = useState(false);
   const mode = getConfig().mode;
 
   useEffect(() => {
@@ -54,10 +57,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   // On sign-in: link any pending invites, then load the companies this user belongs to.
   useEffect(() => {
-    if (!session) { setMemberships([]); return; }
+    if (!session) { setMemberships([]); setIsVendor(false); return; }
     (async () => {
       setLoading(true);
       await supabase.rpc('claim_invites');
+      const v = await supabase.rpc('am_vendor');
+      setIsVendor(v.data === true);
       const list = await loadMemberships(session.user.id);
       setMemberships(list);
       if (!list.find((m) => m.company_id === currentId)) setCurrentId(list[0]?.company_id ?? null);
@@ -120,6 +125,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     licence,
     refreshModules: () => setReloadKey((k) => k + 1),
     refreshMe: async () => { if (session) setMemberships(await loadMemberships(session.user.id)); },
+    isVendor,
   };
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
