@@ -21,6 +21,23 @@ server, not the local option.
 
 ---
 
+## Test backend (Supabase, Dec 2026)
+
+- Project: **ISO-DRAWER** (`pdubrlbjakmtyqkoeugl`, London region). It also holds
+  the DS Tools tables, so Fieldtrace shares it for testing only; move to its own
+  Sydney project before any real company data.
+- Migrations 1–13 applied through the Supabase connector, recorded as
+  `ft_<file name>`. A fingerprint of every function, view, policy, trigger,
+  column and default rule matched the locally tested build exactly.
+- Shared-project safety: the void-stamp triggers only attach to tables with a
+  `company_id`, and the `company-files` storage policies never error on other
+  apps' file paths (`ft.file_company`).
+- Demo company "Coastline NDT (Demo)" seeded. Sign-ins are created in the
+  Supabase dashboard (Authentication → Add user); the matching member row is
+  linked automatically on first sign-in (`claim_invites`).
+- App: `app/.env.local` holds the URL and publishable key (not committed).
+  `cd app && npm install && npm run dev`.
+
 ## How one codebase covers all three
 
 ```

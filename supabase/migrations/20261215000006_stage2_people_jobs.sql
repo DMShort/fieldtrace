@@ -21,6 +21,9 @@ begin
     select c.table_name from information_schema.columns c
       join information_schema.tables tb on tb.table_schema = c.table_schema and tb.table_name = c.table_name
      where c.table_schema = 'public' and c.column_name = 'voided_at' and tb.table_type = 'BASE TABLE'
+       -- Fieldtrace tables only (all carry company_id), in case it shares a database.
+       and exists (select 1 from information_schema.columns k
+                    where k.table_schema = 'public' and k.table_name = c.table_name and k.column_name = 'company_id')
   loop
     execute format('create trigger stamp_void before update on public.%I
                     for each row execute function ft.stamp_void()', t);
@@ -100,6 +103,15 @@ grant execute on function public.complete_setup(uuid) to authenticated;
 
 -- File storage (certs, photos, issued reports). Supabase only; the Windows app
 -- stores files on disk. Path convention: <company_id>/<area>/<file>.
+-- Never errors on paths that aren't a company id (other apps' buckets in a shared project).
+create or replace function ft.file_company(p_bucket text, p_name text)
+returns uuid language plpgsql immutable as $$
+begin
+  if p_bucket <> 'company-files' then return null; end if;
+  return split_part(p_name, '/', 1)::uuid;
+exception when invalid_text_representation then return null;
+end $$;
+
 do $$
 begin
   if exists (select 1 from pg_namespace where nspname = 'storage')
@@ -107,9 +119,9 @@ begin
     insert into storage.buckets (id, name, public) values ('company-files', 'company-files', false)
       on conflict (id) do nothing;
     execute $p$create policy ft_files_read on storage.objects for select to authenticated
-      using (bucket_id = 'company-files' and ft.is_member(((storage.foldername(name))[1])::uuid))$p$;
+      using (bucket_id = 'company-files' and coalesce(ft.is_member(ft.file_company(bucket_id, name)), false))$p$;
     execute $p$create policy ft_files_insert on storage.objects for insert to authenticated
-      with check (bucket_id = 'company-files' and ft.is_member(((storage.foldername(name))[1])::uuid))$p$;
+      with check (bucket_id = 'company-files' and coalesce(ft.is_member(ft.file_company(bucket_id, name)), false))$p$;
     -- No update/delete policies: uploaded evidence is never replaced or removed.
   end if;
 end $$;
