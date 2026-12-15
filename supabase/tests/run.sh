@@ -5,6 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 BASE="${PGADMIN:?set PGADMIN to a server URL without a database name, e.g. postgres://postgres@localhost:5432}"
+psql "$BASE/postgres" -tc "select 1" >/dev/null || { echo "Cannot reach PostgreSQL at $BASE"; exit 1; }
 fresh() { psql "$BASE/postgres" -q -c "drop database if exists $1" -c "create database $1" >/dev/null; node tools/fieldtrace-admin.mjs migrate --db-url "$BASE/$1" >/dev/null; }
 
 echo "── smoke (foundation, security rules, audit chain, licences)"
@@ -16,3 +17,8 @@ echo "── reports workflow"
 fresh ft_test_reports
 psql "$BASE/ft_test_reports" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql
 psql "$BASE/ft_test_reports" -X -q -f supabase/tests/reports.sql 2>&1 | grep -v '^$'
+
+echo "── equipment register"
+fresh ft_test_equipment
+psql "$BASE/ft_test_equipment" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql
+psql "$BASE/ft_test_equipment" -X -q -f supabase/tests/equipment.sql 2>&1 | grep -v '^$'

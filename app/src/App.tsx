@@ -15,6 +15,7 @@ import Reports from './reports/Reports';
 import ReportPage from './reports/ReportPage';
 import WorksheetEditor from './reports/WorksheetEditor';
 import Library from './reports/Library';
+import Equipment, { EquipmentDetail } from './pages/Equipment';
 import ClientReport from './reports/ClientReport';
 
 function Routed() {
@@ -42,7 +43,8 @@ function Routed() {
         <Route path="raw-data" element={<ModuleGate module="raw_data" title="Raw data"><Placeholder title="Raw data" /></ModuleGate>} />
         <Route path="timesheets" element={<ModuleGate module="timesheets" title="Timesheets"><Placeholder title="Timesheets" /></ModuleGate>} />
         <Route path="commercial" element={<ModuleGate module="commercial" title="Quotes & invoices"><Placeholder title="Quotes & invoices" /></ModuleGate>} />
-        <Route path="equipment" element={<ModuleGate module="equipment" title="Equipment"><Placeholder title="Equipment" /></ModuleGate>} />
+        <Route path="equipment" element={<ModuleGate module="equipment" title="Equipment"><Equipment /></ModuleGate>} />
+        <Route path="equipment/:id" element={<ModuleGate module="equipment" title="Equipment"><EquipmentDetail /></ModuleGate>} />
         {admin && <Route path="setup" element={<Setup />} />}
         {manager && <Route path="audit" element={<Audit />} />}
         {manager && <Route path="library" element={<Library />} />}
