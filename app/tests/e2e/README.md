@@ -5,9 +5,10 @@ Run against the local dev server with the demo company loaded
 (`pip install playwright && playwright install chromium`).
 
 ```bash
-python app/tests/e2e/report_editor.py      # milestone 2: report editor
-python app/tests/e2e/report_workflow.py    # milestone 3: sign → review → issue → revise
+tools/dev-reset.sh                         # fresh demo data first (PGADMIN=...)
+python app/tests/e2e/job_pack.py           # job pack, field changes, PT worksheet
+python app/tests/e2e/combined_report.py    # combined report → review → issue → PDF → revise (run after job_pack.py)
 ```
 
 `FT_URL` overrides the server address, `FT_SHOTS` where screenshots go.
-Each run creates new reports on the demo job, so it can be repeated.
+Run them in order on freshly reset demo data.

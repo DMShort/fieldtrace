@@ -46,8 +46,16 @@ built-in backend. It listens on 127.0.0.1 only and isn't for production.
 Not supported locally yet: file uploads (Supabase Storage), emailed sign-in
 links and invites.
 
+## Resetting the demo
+
+```bash
+PGADMIN=postgres://postgres:YOURPASSWORD@localhost:5432 tools/dev-reset.sh fieldtrace_dev
+```
+
 ## Tests
 
 ```bash
-DBURL=postgres://... supabase/tests/run.sh   # schema, security rules, audit chain, licences
+PGADMIN=postgres://... supabase/tests/run.sh   # schema, security rules, audit chain, licences, job packs → reports
+cd app && npm test                              # templates, paste parsing, limit hints
+python app/tests/e2e/job_pack.py && python app/tests/e2e/combined_report.py   # browser (fresh demo DB, dev server running)
 ```

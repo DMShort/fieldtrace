@@ -63,11 +63,16 @@ docs/                Architecture, deployment options
       status and history, audit trail viewer with integrity check, first-time setup wizard
 - [x] Void-with-reason everywhere (nothing is deleted); role-based screens
 - [x] Local dev server + demo company — see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
-- [x] **Reports (base module)** — UT thickness survey template; editor with equipment picker
-      (calibration-checked) and fast readings grid (Enter-to-next, paste from Excel/gauge export);
-      sign → review/return → issue → revise, enforced by the database; issued copies frozen with
-      a fingerprint; clean A4 client copy (report only) to print or save as PDF
-- [ ] More report templates (MT, PT, UT weld, VT, ET, MFL tank floor) · Photos · Equipment screens · Timesheets · Raw data · Quotes/invoices · File uploads · Sales page + demo
+- [x] **Job packs** — manager builds the pack from a technique library (standard, procedure, acceptance,
+      extent); technicians change technique, add supplementary/extra scope or change scope on site,
+      always with a reason, flagged to the manager to adjust the quote or follow up
+- [x] **Worksheets (raw data)** — UT thickness and MT/PT/VT results sheets with required test conditions and
+      limits (light levels, UV, temperature, dwell/development, lift test, cal check…), consumables with batch
+      and expiry, equipment with calibration checks; completion checks the technician's authorisation
+- [x] **Reports** — one combined job report (or one per technique) from completed worksheets;
+      submit → review/return → issue → revise, enforced by the database; issued copies frozen with a
+      fingerprint; clean A4 client copy (report only) to print or save as PDF
+- [ ] More worksheet templates (UT weld, ET, MFL tank floor, RT) · Photos · Equipment & consumables screens · Company limits editor · Timesheets · Raw data · Quotes/invoices · File uploads · Sales page + demo
 
 ## Running locally
 
@@ -111,8 +116,9 @@ can't renew anyone; if it leaks, anyone can make keys.
 ```bash
 PGADMIN=postgres://postgres@localhost:5432 supabase/tests/run.sh   # database: security, audit chain, licences, report workflow
 cd app && npm test                                                  # readings parsing / numbering
-python app/tests/e2e/report_editor.py                               # browser: report editor   (dev server running)
-python app/tests/e2e/report_workflow.py                             # browser: sign → issue → revise, client copy
+PGADMIN=postgres://postgres@localhost:5432 tools/dev-reset.sh      # fresh demo database, then start the dev server
+python app/tests/e2e/job_pack.py                                    # browser: job pack, field changes, PT worksheet
+python app/tests/e2e/combined_report.py                             # browser: combined report → issue → PDF → revise
 ```
 
 ## Deploy (hosted)

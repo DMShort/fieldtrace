@@ -160,7 +160,33 @@ and each change shows who, when, what changed — and why, once signed.
 - Manager approval; approved entries locked (edit = reason + audit).
 - Exports for payroll (CSV first; Xero/MYOB later).
 
-## 7. Reports and raw data
+## 7. Job packs, worksheets and reports
+
+```
+Quote ─► Job ─► JOB PACK  (manager, from the technique library)
+                  │  on site the technician can: change technique (e.g. MT→PT on stainless),
+                  │  add a supplementary / extra item, change scope or mark not done —
+                  │  each with a reason, flagged to the manager (quote / client follow-up)
+                  ▼
+              WORKSHEETS  one per pack item: test conditions, consumables, equipment, results
+                  │  completing checks: authorised today · required conditions within limits ·
+                  │  consumables in date · equipment in calibration → locked
+                  ▼
+              REPORT  one combined job report (default) or one per technique
+                  submit → review (qualified in every technique, not one of the testers) → issue → revise
+```
+
+Required test conditions and their limits live in `template_rules` (defaults follow
+ISO 3059 / ISO 9934 / ISO 3452 / ISO 17637 practice); a company can add its own,
+tighter rules to match its procedures.
+
+Licensing note: job packs and worksheets are part of the base Reports module,
+because reports are built from them. The optional **Raw data** module is
+repositioned for the heavier NATA-lab features: instrument verification
+records, calibration-check logs, measurement uncertainty, and a worksheet
+change-history view per cell.
+
+## 7a. Reports and raw data (original notes)
 
 - Report templates per method (UT thickness, UT weld, MT, PT, VT, ET, MFL
   tank floor…) built from configurable sections: header, scope, technique
