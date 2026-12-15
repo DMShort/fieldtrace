@@ -191,22 +191,24 @@ end $$;
 -- Reports: assigned reviewer, revision details ---------------------------------------------------------
 
 -- Writing needs the Write permission.
-drop policy rep_insert on public.reports;
-drop policy rep_update on public.reports;
-drop policy sec_insert on public.report_sections;
-drop policy sec_update on public.report_sections;
-create policy rep_insert on public.reports for insert to authenticated
+-- (alter, not drop + create: nothing is removed)
+alter policy rep_insert on public.reports
   with check (ft.can_edit_job(job_id) and ft.can_write_reports(company_id) and ft.has_module(company_id, 'reports'));
-create policy rep_update on public.reports for update to authenticated
+alter policy rep_update on public.reports
   using (ft.can_edit_job(job_id) and ft.can_write_reports(company_id))
   with check (ft.can_edit_job(job_id) and ft.can_write_reports(company_id));
-create policy sec_insert on public.report_sections for insert to authenticated
+alter policy sec_insert on public.report_sections
   with check (ft.can_write_reports(company_id) and ft.can_edit_job((select r.job_id from public.reports r where r.id = report_id)));
-create policy sec_update on public.report_sections for update to authenticated
+alter policy sec_update on public.report_sections
   using (ft.can_write_reports(company_id) and ft.can_edit_job((select r.job_id from public.reports r where r.id = report_id)))
   with check (ft.can_write_reports(company_id) and ft.can_edit_job((select r.job_id from public.reports r where r.id = report_id)));
 
-drop function public.submit_report(uuid);
+-- The old one-argument version is renamed out of the way and closed off (kept, not dropped).
+alter function public.submit_report(uuid) rename to submit_report_v1;
+revoke execute on function public.submit_report_v1(uuid) from public, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then execute 'revoke execute on function public.submit_report_v1(uuid) from anon'; end if;
+end $$;
 create or replace function public.submit_report(p_report uuid, p_reviewer uuid default null)
 returns void language plpgsql security definer set search_path = '' as $$
 declare r record; v_problems text;
