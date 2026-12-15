@@ -5,7 +5,7 @@ import { useLoad } from '../lib/data';
 import { fmtDateTime } from '../lib/format';
 import { Badge, Empty, ErrorNote, Modal, PageHeader } from '../components/ui';
 
-interface Entry { id: number; table_name: string; record_id: string; action: string; changed_fields: string[] | null; old_row: Record<string, unknown> | null; new_row: Record<string, unknown>; reason: string | null; at: string; user_name: string | null; app_version: string | null }
+interface Entry { id: number; table_name: string; record_id: string; action: string; changed_fields: string[] | null; old_row: Record<string, unknown> | null; new_row: Record<string, unknown>; reason: string | null; at: string; user_name: string | null; app_version: string | null; recorded_at?: string | null }
 
 const TABLES: Record<string, string> = {
   jobs: 'Jobs', job_members: 'Job team', clients: 'Clients', sites: 'Sites', company_members: 'People', qualifications: 'Qualifications',
@@ -25,7 +25,7 @@ export default function Audit() {
   const [checkErr, setCheckErr] = useState<string | null>(null);
 
   const rows = useLoad(() => {
-    let q = supabase.from('audit_entries').select('id, table_name, record_id, action, changed_fields, old_row, new_row, reason, at, user_name, app_version')
+    let q = supabase.from('audit_entries').select('id, table_name, record_id, action, changed_fields, old_row, new_row, reason, at, user_name, app_version, recorded_at')
       .eq('company_id', cid).order('id', { ascending: false }).limit(PAGE);
     if (table) q = q.eq('table_name', table);
     if (before) q = q.lt('id', before);
@@ -84,7 +84,7 @@ export default function Audit() {
         <tbody>
           {list.map((e) => (
             <tr key={e.id} onClick={() => setOpen(e)} className="clickable">
-              <td className="nowrap">{fmtDateTime(e.at)}</td>
+              <td className="nowrap">{fmtDateTime(e.at)}{e.recorded_at && <div className="muted small">made offline {fmtDateTime(e.recorded_at)}</div>}</td>
               <td>{e.user_name ?? <span className="muted">System</span>}</td>
               <td>{TABLES[e.table_name] ?? e.table_name}<div className="muted small">{label(e)}</div></td>
               <td><Badge tone={e.action === 'INSERT' ? 'ok' : e.action === 'VOID' ? 'bad' : 'amber'}>{e.action === 'INSERT' ? 'Created' : e.action === 'VOID' ? 'Voided' : 'Changed'}</Badge>
@@ -99,7 +99,7 @@ export default function Audit() {
 
       {open && (
         <Modal title={`${TABLES[open.table_name] ?? open.table_name} — ${label(open)}`} onClose={() => setOpen(null)}>
-          <p className="muted small">{fmtDateTime(open.at)} · {open.user_name ?? 'System'} · entry #{open.id}{open.app_version && ` · app ${open.app_version}`}</p>
+          <p className="muted small">{fmtDateTime(open.at)} · {open.user_name ?? 'System'} · entry #{open.id}{open.app_version && ` · app ${open.app_version}`}{open.recorded_at && ` · made offline on the device at ${fmtDateTime(open.recorded_at)}, received ${fmtDateTime(open.at)}`}</p>
           {open.reason && <p><strong>Reason:</strong> {open.reason}</p>}
           <table className="tbl diff">
             <thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>

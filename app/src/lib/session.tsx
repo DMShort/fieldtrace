@@ -63,7 +63,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (!list.find((m) => m.company_id === currentId)) setCurrentId(list[0]?.company_id ?? null);
       setLoading(false);
     })();
-  }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [session?.user.id]); // eslint-disable-line react-hooks/exhaustive-deps -- reload only when a different person signs in, not on token refresh
 
   async function loadMemberships(uid: string) {
     const { data } = await supabase.from('company_members')

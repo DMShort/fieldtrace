@@ -1,10 +1,13 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { MODULES } from '../lib/supabase';
 import { useSession } from '../lib/session';
+import { SyncChip } from './Offline';
+import { useSyncStatus } from '../lib/offline';
 
 export default function Layout() {
   const { current, memberships, setCurrentCompany, hasModule, hasRole, signOut, mode, licence } = useSession();
   const loc = useLocation();
+  const sync = useSyncStatus();
   const needsSetup = hasRole('admin') && !current?.company.setup_completed_at && loc.pathname !== '/setup';
   return (
     <div className="shell">
@@ -16,7 +19,8 @@ export default function Layout() {
           </select>
         ) : <div className="company">{current?.company.name}</div>}
         {mode !== 'hosted' && (!licence || licence.expired) && <span className="chip bad">{licence ? 'Licence expired · read-only' : 'No licence · read-only'}</span>}
-        <button className="ghost" onClick={signOut}>Sign out</button>
+        <SyncChip />
+        <button className="ghost" onClick={() => { if (sync.pending && !confirm(`${sync.pending} change(s) made offline haven't synced yet. Signing out now keeps them on this device, but they won't send until you sign in again. Sign out anyway?`)) return; void signOut(); }}>Sign out</button>
       </header>
       <nav className="sidenav">
         <NavLink to="/" end>Dashboard</NavLink>

@@ -1,5 +1,6 @@
 import JobTime from '../timesheets/JobTime';
 import { JobCommercial } from '../commercial/InvoicePage';
+import { OfflineReady } from '../components/Offline';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -145,6 +146,7 @@ export function JobDetail() {
           <VoidButton what="job" label="Cancel job" onVoid={async (r) => { const { error } = await voidRecord('jobs', j.id, r); if (!error) reloadAll(); return friendlyError(error?.message); }} />
         </>} />
 
+      <OfflineReady jobId={j.id} />
       <div className="card statusbar">
         <span className="muted small">Status</span>
         <div className="steps">

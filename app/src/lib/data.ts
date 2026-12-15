@@ -20,6 +20,8 @@ export function useLoad(fn: () => PromiseLike<{ data: unknown; error: { message:
     return () => { live = false; };
   }, [...deps, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const reload = useCallback(() => setTick((t) => t + 1), []);
+  // Refresh once changes made offline have reached the server.
+  useEffect(() => { window.addEventListener('ft-synced', reload); return () => window.removeEventListener('ft-synced', reload); }, [reload]);
   return { data, error, loading, reload };
 }
 
@@ -35,6 +37,7 @@ export function friendlyError(msg: string | null | undefined) {
   if (!msg) return null;
   if (msg.includes('row-level security')) return "You don't have permission to do that.";
   if (msg.includes('duplicate key')) return 'That already exists.';
+  if (msg.includes('Failed to fetch') || msg.includes('NetworkError')) return "You're offline. This needs a connection.";
   return msg;
 }
 

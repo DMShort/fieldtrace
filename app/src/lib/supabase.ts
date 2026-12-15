@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { AppConfig } from './config';
+import { initOffline, offlineFetch } from './offline';
 
 export const APP_VERSION = '0.2.0';
 
@@ -11,8 +12,11 @@ export function initSupabase(c: AppConfig) {
   config = c;
   client = createClient(c.supabaseUrl, c.supabaseAnonKey, {
     // The app version goes on every request so the audit trail records it.
-    global: { headers: { 'x-app-version': APP_VERSION } },
+    // Requests go through the offline layer (saved reads, queued field writes).
+    global: { headers: { 'x-app-version': APP_VERSION }, fetch: offlineFetch },
   });
+  const c2 = client;
+  initOffline(c.supabaseUrl, async () => (await c2.auth.getSession()).data.session?.access_token ?? null);
   return client;
 }
 

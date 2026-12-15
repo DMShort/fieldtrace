@@ -18,4 +18,5 @@ run report_permissions
 run photos
 run invites
 run commercial
+run offline
 exit $fail

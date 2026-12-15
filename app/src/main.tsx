@@ -15,6 +15,11 @@ if (/[#&]type=(invite|recovery)/.test(location.hash)) {
   if (location.pathname !== '/set-password') history.replaceState(null, '', '/set-password' + location.hash)
 }
 
+// Keep the app on the device so it opens with no signal (built app only).
+if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}) })
+}
+
 loadConfig().then((config) => {
   if (!config) {
     // Self-hosted first run with no config.json: ask where the database is.

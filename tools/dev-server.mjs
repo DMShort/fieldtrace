@@ -322,7 +322,7 @@ async function withRole(req, fn) {
     await client.query('begin');
     await client.query(`set local role ${claims ? 'authenticated' : 'anon'}`);
     await client.query(`select set_config('request.jwt.claims', $1, true), set_config('request.headers', $2, true)`,
-      [JSON.stringify(claims ?? { role: 'anon' }), JSON.stringify({ 'x-app-version': req.headers['x-app-version'] ?? null })]);
+      [JSON.stringify(claims ?? { role: 'anon' }), JSON.stringify({ 'x-app-version': req.headers['x-app-version'] ?? null, 'x-ft-recorded-at': req.headers['x-ft-recorded-at'] ?? null })]);
     await fn(client);
     await client.query('commit');
   } catch (e) {
@@ -370,7 +370,7 @@ async function storage(req, res, path) {
 // ---------------------------------------------------------------------------
 // Static app (optional) + server
 // ---------------------------------------------------------------------------
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 async function serveStatic(req, res, url) {
   const root = resolve(STATIC);
   if (url.pathname === '/config.json') {

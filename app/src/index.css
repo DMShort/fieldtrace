@@ -251,3 +251,17 @@ tr.detail > td { background: var(--panel2); }
 .grid-side li.on { background: var(--panel2); border-radius: 8px; }
 .rate-add { flex-wrap: wrap; } .rate-add input[aria-label=Description] { flex: 1; min-width: 200px; } .rate-add input[aria-label=Rate] { width: 100px; }
 @media (max-width: 760px) { .grid-side { grid-template-columns: 1fr; } .lines-tbl td:first-child { min-width: 200px; } }
+
+/* Offline */
+.chip.sync { cursor: pointer; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 999px; margin-left: auto; }
+.chip.sync.warn { border-color: var(--amber); color: var(--amber); }
+.chip.sync.bad { border-color: var(--bad); color: var(--bad); }
+.chip.sync.accent { border-color: var(--accent); color: var(--accent); }
+.topbar .chip.sync + button { margin-left: 8px; }
+.offline-ready { margin: -4px 0 12px; }
+.ok-text { color: var(--ok); } .error-text { color: var(--bad); }
+.chip.sync { white-space: nowrap; }
+@media (max-width: 600px) {
+  .topbar .company { display: none; }
+  .topbar .chip.sync { font-size: 12px; padding: 3px 8px; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
+}

@@ -562,6 +562,11 @@ export function describe(e: LogEntry, label: (k: string) => string): string[] {
 
 function EditLog({ ws, template, tick }: { ws: Worksheet; template: WorksheetTemplate; tick: number }) {
   const log = useLoad(() => supabase.rpc('worksheet_log', { p_ws: ws.id }), [ws.id, tick, ws.updated_at]);
+  // Changes made offline: when they were actually made on the device.
+  const ids = ((log.data ?? []) as LogEntry[]).map((e) => e.id);
+  const offline = useLoad(() => ids.length ? supabase.from('audit_entries').select('id, recorded_at').in('id', ids).not('recorded_at', 'is', null)
+    : Promise.resolve({ data: [], error: null }), [ids.join(',')]);
+  const madeAt = new Map(((offline.data ?? []) as { id: number; recorded_at: string }[]).map((o) => [o.id, o.recorded_at]));
   const labels = useMemo(() => {
     const m = new Map<string, string>();
     for (const f of template.fields) m.set(f.key, f.label);
@@ -580,7 +585,8 @@ function EditLog({ ws, template, tick }: { ws: Worksheet; template: WorksheetTem
           <h4>{p === 'Before submission' ? 'Before submission for reporting' : `Raw data ${p}`}</h4>
           <ul className="plain">{entries.filter((x) => x.e.phase === p).map(({ e, lines }) => (
             <li key={e.id} className="log-line">
-              <span className="muted small nowrap">{fmtDateTime(e.at)}</span> <strong>{e.user_name ?? 'System'}</strong>
+              <span className="muted small nowrap">{fmtDateTime(madeAt.get(e.id) ?? e.at)}</span> <strong>{e.user_name ?? 'System'}</strong>
+              {madeAt.has(e.id) && <span className="muted small"> · made offline, synced {fmtDateTime(e.at)}</span>}
               <ul className="plain">{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
               {e.reason && !/^(Results completed by technician)$/.test(e.reason) && <div className="muted small">Reason: {e.reason}</div>}
             </li>))}</ul>
