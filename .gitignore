@@ -9,3 +9,6 @@ supabase/.temp
 licence-signing-key*
 app/public/config.json
 .fieldtrace-files/
+
+# Private licence signing key kept beside the repo on the vendor PC
+.secrets/
