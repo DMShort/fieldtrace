@@ -203,6 +203,8 @@ function VocForm({ cid, memberId, onClose, onSaved }: { cid: string; memberId: s
   const clients = useLoad(() => supabase.from('clients').select('id, name').eq('company_id', cid).is('voided_at', null).order('name'), [cid]);
   const s = useSaver(onSaved);
   const [f, setF] = useState({ method_code: 'UT', client_id: '', procedure_ref: '', assessed_by: '', assessed_on: today(), expires_on: addMonths(today(), 24) });
+  const procs = useLoad(() => supabase.from('procedures').select('number, client_id').eq('company_id', cid).eq('method_code', f.method_code).in('status', ['approved', 'draft']).is('voided_at', null), [cid, f.method_code]);
+  const procNums = [...new Set(((procs.data ?? []) as { number: string; client_id: string | null }[]).filter((x) => !f.client_id || !x.client_id || x.client_id === f.client_id).map((x) => x.number))];
   return (
     <FormModal title="Add VoC" onClose={onClose} busy={s.busy} err={s.err} disabled={!f.assessed_by}
       onSave={() => s.run(supabase.from('vocs').insert({ company_id: cid, member_id: memberId, ...f, client_id: f.client_id || null, procedure_ref: f.procedure_ref || null, expires_on: f.expires_on || null }))}>
@@ -211,7 +213,8 @@ function VocForm({ cid, memberId, onClose, onSaved }: { cid: string; memberId: s
           {((methods.data ?? []) as { code: string }[]).map((x) => <option key={x.code}>{x.code}</option>)}</select></Field>
         <Field label="Client"><select value={f.client_id} onChange={(e) => setF({ ...f, client_id: e.target.value })}>
           <option value="">Any client</option>{((clients.data ?? []) as Client[]).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
-        <Field label="Procedure ref."><input value={f.procedure_ref} onChange={(e) => setF({ ...f, procedure_ref: e.target.value })} /></Field>
+        <Field label="Procedure" hint="Procedure number only (no revision). Leave blank if the VoC covers every procedure for this method at the client."><input value={f.procedure_ref} list="voc-procs" onChange={(e) => setF({ ...f, procedure_ref: e.target.value.toUpperCase() })} placeholder="e.g. WA-UT-004" />
+          <datalist id="voc-procs">{procNums.map((n) => <option key={n} value={n} />)}</datalist></Field>
         <Field label="Assessed by"><input value={f.assessed_by} onChange={(e) => setF({ ...f, assessed_by: e.target.value })} placeholder="Name / organisation" /></Field>
         <Field label="Assessed on"><input type="date" value={f.assessed_on} onChange={(e) => setF({ ...f, assessed_on: e.target.value })} /></Field>
         <Field label="Expires" hint="Leave blank if it doesn't expire"><input type="date" value={f.expires_on} onChange={(e) => setF({ ...f, expires_on: e.target.value })} /></Field>

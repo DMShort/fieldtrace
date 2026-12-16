@@ -5,7 +5,7 @@ export interface PackItem {
   id: string; company_id: string; job_id: string; seq: number; method_code: string; template: string; scope: string;
   standard: string | null; procedure: string | null; acceptance: string | null; extent: string | null; notes: string | null;
   status: PackStatus; change_type: ChangeType | null; change_reason: string | null; changed_at: string | null;
-  related_item_id: string | null; manager_reviewed_at: string | null; manager_note: string | null; voided_at: string | null;
+  related_item_id: string | null; procedure_id?: string | null; manager_reviewed_at: string | null; manager_note: string | null; voided_at: string | null;
   changer?: { full_name: string } | null;
   worksheets?: { id: string; status: 'draft' | 'completed'; voided_at: string | null }[];
 }
@@ -13,6 +13,9 @@ export interface PackItem {
 export interface LibraryItem {
   id: string; name: string; method_code: string; template: string; standard: string | null; procedure: string | null;
   acceptance: string | null; extent: string | null; notes: string | null; voided_at: string | null;
+  procedure_id?: string | null; client_id?: string | null; site_id?: string | null;
+  proc?: { number: string; revision: string; status: 'draft' | 'approved' | 'superseded' | 'withdrawn' } | null;
+  client?: { name: string } | null; site?: { name: string } | null;
 }
 
 export type WorksheetStatus = 'draft' | 'completed';

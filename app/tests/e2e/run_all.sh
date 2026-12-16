@@ -20,4 +20,5 @@ run invites
 run commercial
 run offline
 run sales
+run procedures
 exit $fail

@@ -8,6 +8,8 @@ import { Badge, ErrorNote, Field, Modal } from '../components/ui';
 import { TECHNIQUES, templateFor, templatesFor as templatesForMethod, techniqueShort } from './templates';
 import TechniquePicker from './TechniquePicker';
 import { CHANGE_LABEL, PACK_STATUS_LABEL, type LibraryItem, type PackItem } from './types';
+import { LIB_SELECT } from './Library';
+import { procLabel } from './Procedures';
 
 // The job pack: what the manager planned, and what changed on site.
 export default function JobPack({ jobId, companyId, onTeam }: { jobId: string; companyId: string; onTeam: boolean }) {
@@ -94,21 +96,37 @@ function useRun(onDone: () => void) {
 }
 
 function LibraryPicker({ companyId, jobId, onClose, onDone }: { companyId: string; jobId: string; onClose: () => void; onDone: () => void }) {
-  const lib = useLoad(() => supabase.from('technique_library').select('*').eq('company_id', companyId).is('voided_at', null).order('method_code').order('name'), [companyId]);
+  const lib = useLoad(() => supabase.from('technique_library').select(LIB_SELECT).eq('company_id', companyId).is('voided_at', null).order('method_code').order('name'), [companyId]);
+  const job = useLoad(() => supabase.from('jobs').select('client_id, site_id, client:clients(name)').eq('id', jobId).maybeSingle(), [jobId]);
+  const j = job.data as unknown as { client_id: string | null; site_id: string | null; client?: { name: string } | null } | null;
   const [pick, setPick] = useState<LibraryItem | null>(null);
   const [scope, setScope] = useState('');
+  const [others, setOthers] = useState(false);
   const r = useRun(onDone);
+  const all = (lib.data ?? []) as LibraryItem[];
+  // The job's client (and site) first, then company-wide; other clients' set-ups only on request.
+  const forClient = all.filter((l) => l.client_id && l.client_id === j?.client_id && (!l.site_id || l.site_id === j?.site_id));
+  const general = all.filter((l) => !l.client_id);
+  const other = all.filter((l) => l.client_id && !forClient.includes(l));
+  const usable = (l: LibraryItem) => !l.proc || l.proc.status === 'approved';
+  const row = (l: LibraryItem) => (
+    <li key={l.id} className={`line ${pick?.id === l.id ? 'picked' : ''} ${usable(l) ? '' : 'disabled'}`} onClick={() => usable(l) && setPick(l)}>
+      <span><Badge tone="accent">{techniqueShort(l.method_code)}</Badge> {l.name}
+        <div className="muted small">{[l.standard, l.procedure, l.acceptance].filter(Boolean).join(' · ')}</div>
+        {!usable(l) && <div className="error-text small">{procLabel(l.proc!)} is {l.proc!.status} — update this library entry.</div>}</span>
+      {pick?.id === l.id && <span className="okline-text">✔</span>}
+    </li>);
   return (
     <Modal title="Add from technique library" onClose={onClose}
       footer={<><button className="ghost" onClick={onClose}>Cancel</button><button disabled={!pick || !scope.trim() || r.busy}
         onClick={() => r.run(supabase.from('job_pack_items').insert({ company_id: companyId, job_id: jobId, seq: 0, method_code: pick!.method_code, template: pick!.template,
-          scope: scope.trim(), standard: pick!.standard, procedure: pick!.procedure, acceptance: pick!.acceptance, extent: pick!.extent, notes: pick!.notes }))}>Add to pack</button></>}>
-      {((lib.data ?? []) as LibraryItem[]).length === 0 && <p className="muted">Your library is empty. Add your standard set-ups under Admin → Technique library.</p>}
-      <ul className="plain picklist">{((lib.data ?? []) as LibraryItem[]).map((l) => (
-        <li key={l.id} className={`line ${pick?.id === l.id ? 'picked' : ''}`} onClick={() => setPick(l)}>
-          <span><Badge tone="accent">{techniqueShort(l.method_code)}</Badge> {l.name}<div className="muted small">{[l.standard, l.procedure, l.acceptance].filter(Boolean).join(' · ')}</div></span>
-          {pick?.id === l.id && <span className="okline-text">✔</span>}
-        </li>))}</ul>
+          scope: scope.trim(), standard: pick!.standard, procedure: pick!.procedure, acceptance: pick!.acceptance, extent: pick!.extent, notes: pick!.notes,
+          procedure_id: pick!.procedure_id ?? null }))}>Add to pack</button></>}>
+      {all.length === 0 && <p className="muted">Your library is empty. Add your standard set-ups under Admin → Technique library.</p>}
+      {forClient.length > 0 && <><h4 className="pickhead">For {j?.client?.name}</h4><ul className="plain picklist">{forClient.map(row)}</ul></>}
+      {general.length > 0 && <>{forClient.length > 0 && <h4 className="pickhead">Company-wide</h4>}<ul className="plain picklist">{general.map(row)}</ul></>}
+      {other.length > 0 && (others ? <><h4 className="pickhead">Other clients</h4><ul className="plain picklist">{other.map(row)}</ul></>
+        : <button className="ghost small" onClick={() => setOthers(true)}>Show {other.length} set-up{other.length > 1 ? 's' : ''} for other clients</button>)}
       {pick && <Field label="What to test" hint="Item, area or welds — e.g. Spool S-101 butt welds W1–W4"><input autoFocus value={scope} onChange={(e) => setScope(e.target.value)} /></Field>}
       <ErrorNote msg={r.err} />
     </Modal>

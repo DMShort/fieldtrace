@@ -282,3 +282,11 @@ tr.detail > td { background: var(--panel2); }
 
 label.chk, .chk { display: inline-flex; flex-direction: row; gap: 6px; align-items: center; color: var(--text); white-space: nowrap; }
 label.chk input { width: auto; }
+
+/* Procedures */
+.filters { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 8px 0 12px; }
+.kv { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 0 0 12px; } .kv dt { color: var(--muted); } .kv dd { margin: 0; }
+.limits-tbl .minmax { display: inline-flex; gap: 6px; } .limits-tbl .minmax input { width: 72px; padding: 4px 6px; }
+.limits-tbl tr.overridden td:first-child { border-left: 3px solid var(--accent); }
+.picklist li.disabled { opacity: .55; cursor: not-allowed; }
+.pickhead { margin: 10px 0 4px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }

@@ -44,7 +44,7 @@ const idb = {
 };
 
 // --- What may be cached / queued ----------------------------------------------------------------------
-const READ_RPCS = new Set(['effective_rules', 'worksheet_problems', 'worksheet_log', 'timesheet_days', 'eligible_reviewers', 'review_queue',
+const READ_RPCS = new Set(['effective_rules', 'worksheet_rules', 'worksheet_problems', 'worksheet_log', 'timesheet_days', 'eligible_reviewers', 'review_queue',
   'report_problems', 'billable_time']);
 /** Tables a technician fills in on site. Writes to these are queued with no signal. */
 export const FIELD_TABLES = new Set(['worksheet_rows', 'worksheets', 'worksheet_equipment', 'worksheet_consumables', 'attachments']);

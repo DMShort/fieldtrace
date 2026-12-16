@@ -15,6 +15,7 @@ import Reports from './reports/Reports';
 import ReportPage from './reports/ReportPage';
 import WorksheetEditor from './reports/WorksheetEditor';
 import Library from './reports/Library';
+import Procedures, { ProcedurePage } from './reports/Procedures';
 import Limits from './reports/Limits';
 import Equipment, { EquipmentDetail } from './pages/Equipment';
 import ClientReport from './reports/ClientReport';
@@ -66,6 +67,8 @@ function Routed() {
         {admin && <Route path="setup" element={<Setup />} />}
         {manager && <Route path="audit" element={<Audit />} />}
         {manager && <Route path="library" element={<Library />} />}
+        <Route path="procedures" element={<Procedures />} />
+        <Route path="procedures/:id" element={<ProcedurePage />} />
         {manager && <Route path="limits" element={<Limits />} />}
         {admin && <Route path="licence" element={<Licence />} />}
         {isVendor && <Route path="vendor" element={<Vendor />} />}

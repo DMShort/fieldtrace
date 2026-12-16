@@ -481,7 +481,7 @@ export function nextLocations(last: string | null, count: number): string[] {
 }
 
 // Mirrors the database rule check so technicians see limits as they type.
-export interface TemplateRule { template: string; key: string; label: string; required: boolean; min_value: number | null; max_value: number | null; unit: string | null; when_key: string | null; when_value: string | null }
+export interface TemplateRule { template: string; key: string; label: string; required: boolean; min_value: number | null; max_value: number | null; unit: string | null; when_key: string | null; when_value: string | null; source?: string }
 export function ruleHint(rules: TemplateRule[], key: string, content: Record<string, unknown>): { text: string; bad: boolean } | null {
   const r = rules.find((x) => x.key === key && (!x.when_key || content[x.when_key] === x.when_value));
   if (!r) return rules.some((x) => x.key === key) ? { text: 'Not needed for this set-up', bad: false } : null;
@@ -489,5 +489,5 @@ export function ruleHint(rules: TemplateRule[], key: string, content: Record<str
     : r.min_value != null ? `≥ ${r.min_value} ${r.unit ?? ''}` : r.max_value != null ? `≤ ${r.max_value} ${r.unit ?? ''}` : '';
   const v = toNum(content[key]);
   const bad = v !== null && ((r.min_value != null && v < Number(r.min_value)) || (r.max_value != null && v > Number(r.max_value)));
-  return { text: [r.required ? 'Required' : '', lim.trim()].filter(Boolean).join(' · '), bad };
+  return { text: [r.required ? 'Required' : '', lim.trim() && r.source === 'procedure' ? `${lim.trim()} (procedure)` : lim.trim()].filter(Boolean).join(' · '), bad };
 }

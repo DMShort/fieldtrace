@@ -34,6 +34,9 @@ if (!DB_URL) { console.error('--db-url required'); process.exit(1); }
 const pool = new pg.Pool({ connectionString: DB_URL, max: 10 });
 // Connections closed by the database (e.g. a reset) are dropped and replaced, not fatal.
 pool.on('error', (e) => console.warn(`[db] idle connection closed: ${e.message}`));
+// A database reset (dev-reset.sh) drops connections mid-query; log it rather than exiting.
+process.on('uncaughtException', (e) => console.warn(`[server] ${e.message}`));
+process.on('unhandledRejection', (e) => console.warn(`[server] ${e instanceof Error ? e.message : e}`));
 pg.types.setTypeParser(1082, (v) => v); // date stays 'YYYY-MM-DD'
 
 // ---------------------------------------------------------------------------
