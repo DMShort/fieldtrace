@@ -38,6 +38,35 @@ server, not the local option.
 - App: `app/.env.local` holds the URL and publishable key (not committed).
   `cd app && npm install && npm run dev`.
 
+## Hosting the app on Cloudflare Pages
+
+**Live (Dec 2026):** Pages project `fieldtrace` on the DS Technical Cloudflare account →
+https://fieldtrace-32d.pages.dev (sales page and demo: `/welcome`). It builds automatically on every push to `main`.
+
+| Setting | Value |
+|---|---|
+| Repository / branch | `DMShort/fieldtrace`, `main` |
+| Root directory | `app` |
+| Build command / output | `npm run build` / `dist` |
+| Variables | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (the **publishable** key, never the secret key), `NODE_VERSION=22`; optional `VITE_DEMO=0` hides the demo buttons |
+
+`app/public/_redirects` sends every path to the app; `app/public/_headers` keeps the service worker and page uncached so
+phones pick up new versions. The licence public key (`licence-public-key.txt`, made with `tools/fieldtrace-admin.mjs keygen`)
+is baked in at build time; the private key lives only on the vendor PC (`E:\fieldtrace\.secrets\`, git-ignored) — back it up offline.
+
+Still to do in Supabase (shared project, so leave the Site URL alone):
+- Authentication → URL Configuration → Redirect URLs: add `https://fieldtrace-32d.pages.dev/**` (invite and password-reset links).
+- Authentication → Emails → SMTP: a real sender (Resend, Brevo…) so customer invites are delivered.
+- Authentication → Users → Add user: the vendor sign-in (`david.short60@outlook.com`) for the vendor console.
+
+## Public demo
+
+- Demo sign-ins (password `fieldtrace`): `admin@`, `manager@`, `tech@`, `casey@`, `riley@demo.fieldtrace`. The sales page buttons sign straight in.
+- `ft.reset_demo()` rebuilds the demo every night at 02:00 Perth (pg_cron job `fieldtrace-demo-reset`): removes only the demo
+  company's records, puts the demo passwords back, and seeds fresh data dated from today. The audit log is never deleted.
+- Demo visitors' uploaded photos stay in storage after a reset; clear old demo folders in `company-files` now and then.
+- The public demo (`companies.public_demo`) can't send invite emails.
+
 ## How one codebase covers all three
 
 ```
