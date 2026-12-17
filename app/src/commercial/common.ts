@@ -30,7 +30,7 @@ export interface DocSnapshot {
   sent_at?: string; issued_at?: string;
   credit_for?: { invoice_number: string; issue_date: string } | null; credit_reason?: string | null;
   job?: { job_number: string; title: string } | null; quote?: { quote_number: string; revision: number } | null;
-  company: { name: string; abn: string | null; address: string | null; phone: string | null; email: string | null };
+  company: { name: string; abn: string | null; address: string | null; phone: string | null; email: string | null; logo_path?: string; brand_colour?: string; footer?: string; accreditation?: { text: string; logo_path?: string } };
   client: { name: string; address: string | null; abn: string | null; billing_email?: string | null };
   site?: { name: string; address: string | null } | null;
   lines: (Line & { amount: number })[];

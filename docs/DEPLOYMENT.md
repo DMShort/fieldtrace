@@ -67,6 +67,22 @@ Still to do in Supabase (shared project, so leave the Site URL alone):
 - Demo visitors' uploaded photos stay in storage after a reset; clear old demo folders in `company-files` now and then.
 - The public demo (`companies.public_demo`) can't send invite emails.
 
+## Emailing documents to clients
+
+Reports, quotes and invoices go to clients as a private link (`/d/<token>`) to the issued copy. Two edge functions:
+
+- `send-document`: creates the link as the signed-in sender and emails it. Deploy with JWT verification **on**.
+- `shared-file`: serves the logo, accreditation mark and photos on a shared document. Deploy with JWT verification **off**, because the link token is the permission.
+
+Sending email needs two secrets on the edge functions (Supabase → Edge Functions → Secrets):
+
+- `RESEND_API_KEY`: from resend.com, after verifying your sending domain.
+- `FT_EMAIL_FROM`: e.g. `reports@dstechnical.com.au`. Emails show "<Company> via Fieldtrace" and reply to the sender.
+
+Without them, "Send email" still creates the link and tells the user to copy it and send it themselves.
+Self-hosted and local installs set the same two variables. The local dev server prints emails to its console;
+`FT_EMAIL=off` imitates having no provider.
+
 ## How one codebase covers all three
 
 ```

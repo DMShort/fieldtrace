@@ -1,4 +1,8 @@
+import { BrandName, DocFooter, brandStyle } from '../components/Brand';
 import { Link, useParams } from 'react-router-dom';
+import { useState } from 'react';
+import { useSession } from '../lib/session';
+import { SendButton, SendHistory } from '../sharing/SendToClient';
 import { supabase } from '../lib/supabase';
 import { useLoad } from '../lib/data';
 import { fmtDate } from '../lib/format';
@@ -12,11 +16,11 @@ export function CommercialPaper({ s, draft }: { s: DocSnapshot; draft?: boolean 
   const kind = isQuote ? 'Quotation' : credit ? 'Adjustment note (credit)' : 'Tax invoice';
   const number = isQuote ? `${s.quote_number}${s.revision ? ` Rev ${s.revision}` : ''}` : s.invoice_number ?? 'DRAFT';
   return (
-    <article className={`paper commercial${draft ? ' is-draft' : ''}`}>
+    <article className={`paper commercial${draft ? ' is-draft' : ''}`} style={brandStyle(s.company)}>
       {draft && <div className="p-watermark">DRAFT — not issued</div>}
       <header className="p-head">
         <div>
-          <div className="p-company">{s.company.name}</div>
+          <BrandName c={s.company} />
           <div className="p-small">{[s.company.address, s.company.phone, s.company.email].filter(Boolean).join(' · ')}</div>
           {s.company.abn && <div className="p-small"><b>ABN {s.company.abn}</b></div>}
         </div>
@@ -68,6 +72,7 @@ export function CommercialPaper({ s, draft }: { s: DocSnapshot; draft?: boolean 
       {s.notes && <p className="p-text">{s.notes}</p>}
       {isQuote && s.terms && <><h3>Terms</h3><p className="p-text p-small">{s.terms}</p></>}
       {!isQuote && !credit && s.payment_details && <><h3>How to pay</h3><p className="p-text">{s.payment_details}</p></>}
+      <DocFooter c={s.company} />
       <footer className="p-foot">{s.company.name} · {number}</footer>
     </article>
   );
@@ -80,6 +85,9 @@ export default function CommercialPrint() {
     ? supabase.from('quote_issues').select('snapshot, quote_id').eq('id', issueId!).maybeSingle()
     : supabase.from('invoices').select('snapshot, invoice_number').eq('id', id!).maybeSingle(), [kind, id, issueId]);
   const d = doc.data as { snapshot: DocSnapshot | null } | null;
+  const { current } = useSession();
+  const [sent, setSent] = useState(0);
+  const canSend = !!current?.roles.some((r) => ['admin', 'manager', 'office'].includes(r));
   if (doc.loading && !d) return <p className="muted center">Loading…</p>;
   if (!d?.snapshot) return <p className="center">Not found or not issued yet. <Link to={`/${kind}/${id}`}>Back</Link></p>;
   const s = d.snapshot;
@@ -89,8 +97,11 @@ export default function CommercialPrint() {
       <div className="paper-tools no-print">
         <Link to={`/${kind}/${id}`}>← Back</Link>
         <span className="muted small">{isQuote ? 'Quote as sent' : 'As issued'}</span>
-        <button onClick={() => { const t = document.title; document.title = name; window.print(); document.title = t; }}>Print / Save as PDF</button>
+        <span className="tools-right">
+          {canSend && <SendButton kind={isQuote ? 'quote' : 'invoice'} id={isQuote ? issueId! : id!} defaultTo={s.client?.billing_email ?? null} onDone={() => setSent(sent + 1)} />}
+          <button onClick={() => { const t = document.title; document.title = name; window.print(); document.title = t; }}>Print / Save as PDF</button></span>
       </div>
+      {canSend && <SendHistory kind={isQuote ? 'quote' : 'invoice'} id={isQuote ? issueId! : id!} refresh={sent} />}
       <CommercialPaper s={s} />
     </div>
   );

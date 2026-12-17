@@ -57,3 +57,27 @@
 .paper.commercial tfoot td { border: 0; } .paper.commercial .p-total td { font-weight: 700; border-top: 2px solid #222; }
 .p-watermark { position: absolute; top: 40%; left: 0; right: 0; text-align: center; font-size: 48pt; color: rgba(200, 0, 0, .12); transform: rotate(-20deg); pointer-events: none; }
 .paper.is-draft { position: relative; }
+
+/* Branding */
+.paper { --brand: #222; }
+.p-head { border-bottom-color: var(--brand); }
+.p-title, .paper h2 { color: var(--brand); }
+.p-logo { max-height: 18mm; max-width: 70mm; object-fit: contain; display: block; margin-bottom: 1.5mm; }
+.p-logo-wait { height: 14mm; width: 50mm; }
+.p-accred { display: flex; align-items: center; gap: 3mm; margin: 3mm 0 0; font-size: 8pt; color: #333; }
+.p-accred img { max-height: 14mm; max-width: 30mm; object-fit: contain; }
+.p-docfoot { margin-top: 8mm; padding-top: 2mm; border-top: 1px solid #ccc; font-size: 7.5pt; color: #555; white-space: pre-wrap; }
+@media print { .p-docfoot { break-inside: avoid; } }
+
+/* Sending to clients */
+.paper-tools .tools-right { display: flex; gap: 8px; align-items: center; }
+.send-history { max-width: 210mm; margin: 0 auto 16px; }
+.send-history .send-state { display: flex; gap: 8px; align-items: center; white-space: nowrap; }
+.copy-link { display: flex; gap: 8px; } .copy-link input { flex: 1; font-family: ui-monospace, monospace; font-size: 12px; }
+.paper-wrap.shared .shared-from { color: #fff; }
+.shared-note { max-width: 210mm; margin: 0 auto 12px; padding: 10px 14px; border-radius: 8px; font-weight: 600; }
+.shared-note.warn { background: #fff4e0; color: #7a4b00; border: 1px solid #f0c674; }
+.shared-note.ok { background: #e6f6ec; color: #17602f; border: 1px solid #9fd8b2; }
+.shared-foot { text-align: center; margin: 12px 0 24px; }
+.shared-msg { max-width: 480px; margin: 15vh auto; text-align: center; }
+@media (max-width: 760px) { .paper-tools { flex-wrap: wrap; gap: 6px; } .send-history .line { flex-direction: column; align-items: flex-start; gap: 6px; } }

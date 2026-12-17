@@ -70,7 +70,7 @@ export interface SnapshotSection {
 export interface Snapshot {
   report_number: string; revision: number; title: string; issued_at: string; content: Record<string, unknown>;
   supersedes?: { revision: number; issued_at: string; reason: string | null; revised_by: string | null; revised_at: string | null } | null;
-  company: { name: string; abn: string | null; address: string | null; phone: string | null; email: string | null };
+  company: { name: string; abn: string | null; address: string | null; phone: string | null; email: string | null; logo_path?: string; brand_colour?: string; footer?: string; accreditation?: { text: string; logo_path?: string } };
   client: { name: string; address: string | null };
   site: { name: string; address: string | null } | null;
   job: { job_number: string; client_po: string | null; title: string };

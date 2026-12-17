@@ -1,7 +1,7 @@
 // Files: photos and scans in the private "company-files" bucket.
 // Photos are shrunk on the device first (phone photos are 3–8 MB; 2000 px JPEG is plenty for a report).
 // Every file gets a SHA-256 fingerprint, stored with its record, so it can be checked later.
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from './supabase';
 
 export const BUCKET = 'company-files';
@@ -77,14 +77,18 @@ export function fileUrl(path: string) {
   return urlCache.get(path)!;
 }
 
+/** Lets a page load files another way (the client's shared-link view has no sign-in). */
+export const FileFetcher = createContext<((path: string) => Promise<string>) | null>(null);
+
 export function useFileUrl(path: string | null | undefined) {
+  const fetcher = useContext(FileFetcher) ?? fileUrl;
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true; setUrl(null); setFailed(false);
-    if (path) fileUrl(path).then((u) => live && setUrl(u)).catch(() => live && setFailed(true));
+    if (path) fetcher(path).then((u) => live && setUrl(u)).catch(() => live && setFailed(true));
     return () => { live = false; };
-  }, [path]);
+  }, [path, fetcher]);
   return { url, failed };
 }
 

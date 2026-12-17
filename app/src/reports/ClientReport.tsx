@@ -1,6 +1,10 @@
 import { Link, useParams } from 'react-router-dom';
+import { useState } from 'react';
+import { useSession } from '../lib/session';
+import { SendButton, SendHistory } from '../sharing/SendToClient';
 import { supabase } from '../lib/supabase';
 import { useLoad } from '../lib/data';
+import { Accreditation, BrandName, DocFooter, brandStyle } from '../components/Brand';
 import { fmtDate } from '../lib/format';
 import { isBadResult, num, readingStatus, templateFor } from './templates';
 import { itemSummary } from './items';
@@ -15,6 +19,11 @@ export default function ClientReport() {
   const { id, issueId } = useParams();
   const issue = useLoad(() => supabase.from('report_issues').select('id, report_id, revision, issued_at, issued_to, content_hash, revision_reason, snapshot').eq('id', issueId!).maybeSingle(), [issueId]);
   const i = issue.data as Issue | null;
+  const { current } = useSession();
+  const [sent, setSent] = useState(0);
+  const canSend = !!(current?.can_issue_reports || current?.roles.includes('admin'));
+  const clientEmail = useLoad(() => supabase.from('reports').select('job:jobs(client:clients(billing_email))').eq('id', id!).maybeSingle(), [id]);
+  const to = (clientEmail.data as { job: { client: { billing_email: string | null } | null } | null } | null)?.job?.client?.billing_email ?? null;
   if (issue.loading && !i) return <p className="muted center">Loading…</p>;
   if (!i) return <p className="center">Issued copy not found. <Link to={`/reports/${id}`}>Back</Link></p>;
   const s = i.snapshot;
@@ -24,8 +33,11 @@ export default function ClientReport() {
       <div className="paper-tools no-print">
         <Link to={`/reports/${id}`}>← Back to report</Link>
         <span className="muted small">Client copy · Rev {s.revision} as issued {fmtDate(i.issued_at)}</span>
-        <button onClick={() => { const t = document.title; document.title = name; window.print(); document.title = t; }}>Print / Save as PDF</button>
+        <span className="tools-right">
+          {canSend && <SendButton kind="report" id={i.id} defaultTo={to} onDone={() => setSent(sent + 1)} />}
+          <button onClick={() => { const t = document.title; document.title = name; window.print(); document.title = t; }}>Print / Save as PDF</button></span>
       </div>
+      {canSend && <SendHistory kind="report" id={i.id} refresh={sent} />}
       <ReportPaper s={s} />
     </div>
   );
@@ -38,10 +50,10 @@ export function ReportPaper({ s }: { s: Snapshot }) {
   const methods = s.sections.map((x) => x.method.code);
   const testers = [...new Map(s.sections.map((x) => [x.technician.name + x.method.code, x])).values()];
   return (
-    <article className="paper">
+    <article className="paper" style={brandStyle(s.company)}>
       <header className="p-head">
         <div>
-          <div className="p-company">{s.company.name}</div>
+          <BrandName c={s.company} />
           <div className="p-small">{[s.company.address, s.company.phone, s.company.email].filter(Boolean).join(' · ')}{s.company.abn && ` · ABN ${s.company.abn}`}</div>
         </div>
         <div className="p-id">
@@ -54,6 +66,7 @@ export function ReportPaper({ s }: { s: Snapshot }) {
         </div>
       </header>
 
+      <Accreditation c={s.company} />
       <h1 className="p-title">{s.title}</h1>
       {s.supersedes && (
         <div className="p-supersedes">
@@ -104,6 +117,7 @@ export function ReportPaper({ s }: { s: Snapshot }) {
         </div>}
       </section>
       <footer className="p-foot">{s.company.name} · {s.report_number} Rev {s.revision}</footer>
+      <DocFooter c={s.company} />
     </article>
   );
 }

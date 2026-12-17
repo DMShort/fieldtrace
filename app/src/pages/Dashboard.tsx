@@ -5,6 +5,7 @@ import { useLoad, type Job } from '../lib/data';
 import { daysUntil, fmtDate, today } from '../lib/format';
 import { Badge, Empty, ExpiryBadge, PageHeader } from '../components/ui';
 import { StatusBadge } from './Clients';
+import ManagerOverview from './ManagerOverview';
 
 import { CHANGE_LABEL, type ChangeType } from '../reports/types';
 interface PackChange { id: string; job_id: string; job_number: string; method_code: string; scope: string; change_type: ChangeType; change_reason: string; changed_at: string; changed_by_name: string | null; related_method: string | null }
@@ -12,7 +13,8 @@ interface Queued { report_id: string; report_number: string; title: string; job_
 interface Expiring { company_id: string; member_id: string; kind: string; label: string; expires_on: string }
 
 export default function Dashboard() {
-  const { current, hasModule } = useSession();
+  const { current, hasModule, hasRole } = useSession();
+  const manager = hasRole('admin', 'manager', 'office');
   const cid = current!.company_id;
   const horizon = new Date(Date.now() + 60 * 86_400_000).toLocaleDateString('en-CA');
   const expiring = useLoad(() => supabase.from('expiring_items').select('*').eq('company_id', cid), [cid]);
@@ -41,6 +43,7 @@ export default function Dashboard() {
   return (
     <section>
       <PageHeader title={`Good ${greeting()}`} sub={`${current!.company.name} · ${fmtDate(today())}`} />
+      {manager && <ManagerOverview cid={cid} />}
       <div className="stats">
         <Link to="/jobs" className="stat card"><b>{byStatus('in_progress').length}</b><span>In progress</span></Link>
         <Link to="/jobs" className="stat card"><b>{byStatus('scheduled').length}</b><span>Scheduled</span></Link>

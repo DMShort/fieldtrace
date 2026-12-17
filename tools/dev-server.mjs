@@ -139,6 +139,8 @@ function linkFor(user, redirectTo, type) {
 // Edge functions (local versions)
 // ---------------------------------------------------------------------------
 async function functions(req, res, path) {
+  if (path === '/send-document' && req.method === 'POST') return sendDocument(req, res);
+  if (path === '/shared-file' && req.method === 'GET') return sharedFile(req, res);
   if (path !== '/invite-member' || req.method !== 'POST') return send(res, 404, { error: 'Not supported by the local server' });
   if (!verifyJwt((req.headers.authorization ?? '').replace(/^Bearer /i, ''))) return send(res, 401, { error: 'Sign in first.' });
   const body = await readBody(req);
@@ -153,6 +155,37 @@ async function functions(req, res, path) {
   const link = linkFor(rows[0], body.redirect_to, 'invite');
   console.log(`[auth] invite link for ${email}: ${link}`);
   return send(res, 200, { status: 'sent', dev_link: link });
+}
+
+// Local "send-document": creates the link as the sender and prints the email instead of sending it.
+// FT_EMAIL=off imitates a project with no email provider set up.
+async function sendDocument(req, res) {
+  if (!verifyJwt((req.headers.authorization ?? '').replace(/^Bearer /i, ''))) return send(res, 401, { error: 'Sign in first.' });
+  const b = await readBody(req);
+  const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  const to = (b.to ?? []).map((e) => String(e).trim()).filter(Boolean), cc = (b.cc ?? []).map((e) => String(e).trim()).filter(Boolean);
+  if (!to.length || to.length + cc.length > 10 || [...to, ...cc].some((e) => !EMAIL.test(e))) return send(res, 400, { error: 'Check the email addresses (up to 10).' });
+  let base; try { base = new URL(String(b.app_url)).origin; } catch { return send(res, 400, { error: 'Bad app address.' }); }
+  let link;
+  try { await withRole(req, async (c) => { link = (await c.query('select public.create_document_link($1, $2, $3) as l', [b.kind, b.id, b.days ?? 30])).rows[0].l; }); }
+  catch (e) { return send(res, 403, { error: e.message }); }
+  const url = `${base}/d/${link.token}`;
+  if (process.env.FT_EMAIL === 'off') return send(res, 200, { status: 'not_configured', url });
+  const subject = `${{ report: 'Report', quote: 'Quote', invoice: 'Invoice' }[b.kind] ?? 'Document'} ${link.label} from ${link.company}`;
+  console.log(`[email] to ${to.join(', ')}${cc.length ? ` cc ${cc.join(', ')}` : ''}: ${subject}\n        ${b.message ?? ''}\n        ${url}`);
+  try { await withRole(req, async (c) => { await c.query('select public.record_document_send($1, $2, $3, $4, $5, $6, $7, $8)', [link.link_id, to, cc, subject, b.message ?? null, 'sent', 'dev-console', null]); }); }
+  catch (e) { return send(res, 400, { error: e.message }); }
+  return send(res, 200, { status: 'sent', url });
+}
+
+async function sharedFile(req, res) {
+  const q = new URL(req.url, 'http://x').searchParams, token = q.get('t') ?? '', name = q.get('p') ?? '';
+  let ok = false;
+  try { await withRole({ headers: {} }, async (c) => { ok = (await c.query('select public.shared_document_file_ok($1, $2) as ok', [token, name])).rows[0].ok; }); } catch { ok = false; }
+  const file = join(FILES, 'company-files', name);
+  if (!ok || !file.startsWith(FILES) || !existsSync(file)) return send(res, 404, 'Not found', { 'Content-Type': 'text/plain' });
+  res.writeHead(200, { 'Content-Type': FILE_MIME[extname(file).toLowerCase()] ?? 'application/octet-stream', 'Cache-Control': 'private, max-age=300', ...cors });
+  return res.end(readFileSync(file));
 }
 
 // ---------------------------------------------------------------------------

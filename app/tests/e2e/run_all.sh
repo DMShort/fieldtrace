@@ -21,4 +21,6 @@ run commercial
 run offline
 run sales
 run procedures
+run branding
+run sharing
 exit $fail

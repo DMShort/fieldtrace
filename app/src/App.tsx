@@ -16,6 +16,7 @@ import ReportPage from './reports/ReportPage';
 import WorksheetEditor from './reports/WorksheetEditor';
 import Library from './reports/Library';
 import Procedures, { ProcedurePage } from './reports/Procedures';
+import Company from './pages/Company';
 import Limits from './reports/Limits';
 import Equipment, { EquipmentDetail } from './pages/Equipment';
 import ClientReport from './reports/ClientReport';
@@ -26,6 +27,7 @@ import QuotePage from './commercial/QuotePage';
 import InvoicePage from './commercial/InvoicePage';
 import CommercialPrint from './commercial/Paper';
 import Sales from './sales/Sales';
+import SharedDocument from './sharing/SharedDocument';
 import Vendor from './vendor/Vendor';
 
 function Routed() {
@@ -33,6 +35,8 @@ function Routed() {
   const loc = useLocation();
   // The public sales page works signed in or out.
   if (loc.pathname === '/welcome') return <Sales />;
+  // A document sent to a client: no sign-in.
+  if (loc.pathname.startsWith('/d/')) return <Routes><Route path="/d/:token" element={<SharedDocument />} /></Routes>;
   if (location.pathname === '/set-password' && !loading) return <SetPassword />;
   if (loading) return <div className="center muted">Loading…</div>;
   if (!session) return <SignIn />;
@@ -71,6 +75,7 @@ function Routed() {
         <Route path="procedures/:id" element={<ProcedurePage />} />
         {manager && <Route path="limits" element={<Limits />} />}
         {admin && <Route path="licence" element={<Licence />} />}
+        {admin && <Route path="company" element={<Company />} />}
         {isVendor && <Route path="vendor" element={<Vendor />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
