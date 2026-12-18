@@ -523,7 +523,10 @@ function diffKeys(a: Record<string, unknown> = {}, b: Record<string, unknown> = 
   return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
 }
 
-export function describe(e: LogEntry, label: (k: string) => string): string[] {
+/** "Thickness gauge Example Instruments TG-5 s/n TG5-40912" */
+export const equipName = (q: Record<string, unknown> | null | undefined) => q ? [q.category, q.make, q.model].filter(Boolean).join(' ') + (q.serial_no ? ` s/n ${q.serial_no}` : '') : '';
+
+export function describe(e: LogEntry, label: (k: string) => string, equipment?: Map<string, string>): string[] {
   const n = e.new_row, o = e.old_row ?? {};
   const ch = (from: Record<string, unknown>, to: Record<string, unknown>) => diffKeys(from, to).map((k) => `${label(k)}: ${show(from[k])} → ${show(to[k])}`);
   if (e.table_name === 'worksheets') {
@@ -549,7 +552,10 @@ export function describe(e: LogEntry, label: (k: string) => string): string[] {
     ];
   }
   const what = e.table_name === 'worksheet_rows' ? `Row ${show(n.seq)}` : e.table_name === 'worksheet_equipment' ? 'Equipment' : 'Consumable';
-  const name = e.table_name === 'worksheet_rows' ? '' : ` ${show((n.snapshot as Record<string, unknown> | null)?.serial_no ?? (n.snapshot as Record<string, unknown> | null)?.product ?? n.description ?? n.batch_no ?? '')}`.replace(' —', '');
+  const snap = n.snapshot as Record<string, unknown> | null;
+  const name = e.table_name === 'worksheet_rows' ? ''
+    : e.table_name === 'worksheet_equipment' ? ` ${equipName(snap) || equipment?.get(String(n.equipment_id)) || show(n.description ?? '')}`.replace(' —', '')
+    : ` ${show(snap?.product ?? n.description ?? n.batch_no ?? '')}`.replace(' —', '');
   if (e.action === 'INSERT') {
     if (e.table_name !== 'worksheet_rows') return [`${what} added${name}`];
     const d = (n.data ?? {}) as Record<string, unknown>;
@@ -575,7 +581,12 @@ function EditLog({ ws, template, tick }: { ws: Worksheet; template: WorksheetTem
     return m;
   }, [template]);
   const label = (k: string) => labels.get(k) ?? k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
-  const entries = ((log.data ?? []) as LogEntry[]).map((e) => ({ e, lines: describe(e, label) })).filter((x) => x.lines.length);
+  // Equipment is named from the register (the row's own copy is filled in just after it's added).
+  const equipIds = [...new Set(((log.data ?? []) as LogEntry[]).filter((e) => e.table_name === 'worksheet_equipment' && e.new_row?.equipment_id).map((e) => String(e.new_row.equipment_id)))];
+  const equip = useLoad(() => equipIds.length ? supabase.from('equipment').select('id, category, make, model, serial_no').in('id', equipIds)
+    : Promise.resolve({ data: [], error: null }), [equipIds.join(',')]);
+  const equipNames = new Map(((equip.data ?? []) as Record<string, unknown>[]).map((q) => [String(q.id), equipName(q)]));
+  const entries = ((log.data ?? []) as LogEntry[]).map((e) => ({ e, lines: describe(e, label, equipNames) })).filter((x) => x.lines.length);
   const phases = [...new Set(entries.map((x) => x.e.phase))];
   return (
     <details className="card edit-log">

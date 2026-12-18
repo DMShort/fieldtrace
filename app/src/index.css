@@ -317,3 +317,5 @@ label.chk input { width: auto; }
 .hours-week td.num, .hours-week th.num { white-space: nowrap; }
 .hours-week td:first-child { white-space: normal; }
 label.chk.big { white-space: normal; align-items: flex-start; gap: 10px; } label.chk.big input { margin-top: 4px; }
+
+.row-main .me { font-weight: 700; color: var(--accent); }

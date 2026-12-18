@@ -74,3 +74,7 @@ echo "── sending to clients"
 fresh ft_test_sharing
 psql "$BASE/ft_test_sharing" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql > /dev/null
 psql "$BASE/ft_test_sharing" -X -q -f supabase/tests/sharing.sql 2>&1 | grep -v '^$'
+echo "── scheduling"
+fresh ft_test_sched
+psql "$BASE/ft_test_sched" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql > /dev/null
+psql "$BASE/ft_test_sched" -X -q -f supabase/tests/scheduling.sql 2>&1 | grep -v '^$'

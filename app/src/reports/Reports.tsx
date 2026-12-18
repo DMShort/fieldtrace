@@ -13,24 +13,29 @@ export function ReportStatusBadge({ s, rev }: { s: ReportStatus; rev?: number })
   return <Badge tone={tone}>{STATUS_LABEL[s]}{rev ? ` · Rev ${rev}` : ''}</Badge>;
 }
 
+type Row = Report & { assigned_reviewer_id: string | null; preparer: { full_name: string } | null; assigned: { full_name: string } | null; reviewer: { full_name: string } | null };
+/** Who reviewed it, or who it's assigned to for review. */
+const reviewerName = (r: Row) => r.reviewer?.full_name ?? r.assigned?.full_name ?? null;
+
 export default function Reports() {
   const { current } = useSession();
   const cid = current!.company_id;
-  const [filter, setFilter] = useState<'open' | 'all' | ReportStatus>('open');
+  const [filter, setFilter] = useState<'open' | 'all' | 'mine' | ReportStatus>('open');
+  const me = current!.id;
   const [q, setQ] = useState('');
   const reports = useLoad(() => supabase.from('reports')
-    .select('id, report_number, title, status, revision, updated_at, job:jobs(job_number, title, client:clients(name))')
+    .select('id, report_number, title, status, revision, updated_at, assigned_reviewer_id, job:jobs(job_number, title, client:clients(name)), preparer:company_members!prepared_by(full_name), assigned:company_members!assigned_reviewer_id(full_name), reviewer:company_members!reviewer_id(full_name)')
     .eq('company_id', cid).is('voided_at', null).order('updated_at', { ascending: false }), [cid]);
-  const list = ((reports.data ?? []) as Report[])
-    .filter((r) => filter === 'all' || (filter === 'open' ? r.status !== 'issued' : r.status === filter))
-    .filter((r) => !q || `${r.report_number} ${r.title} ${r.job?.client?.name}`.toLowerCase().includes(q.toLowerCase()));
+  const list = ((reports.data ?? []) as unknown as Row[])
+    .filter((r) => filter === 'all' || (filter === 'open' ? r.status !== 'issued' : filter === 'mine' ? r.status === 'submitted' && r.assigned_reviewer_id === me : r.status === filter))
+    .filter((r) => !q || `${r.report_number} ${r.title} ${r.job?.client?.name} ${r.preparer?.full_name ?? ''} ${reviewerName(r) ?? ''}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <section>
       <PageHeader title="Reports" sub="Create reports from a job once its results are completed." />
       <div className="toolbar">
-        <input className="search" placeholder="Search report no., title, client" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="search" placeholder="Search report no., title, client, person" value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
-          <option value="open">Not yet issued</option><option value="all">All reports</option>
+          <option value="open">Not yet issued</option><option value="mine">Waiting for my review</option><option value="all">All reports</option>
           {(Object.keys(STATUS_LABEL) as ReportStatus[]).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
         </select>
       </div>
@@ -40,7 +45,9 @@ export default function Reports() {
         {list.map((r) => (
           <Link key={r.id} to={`/reports/${r.id}`} className="row card">
             <div className="row-main"><span className="jobno">{r.report_number}</span> <strong>{r.title}</strong>
-              <div className="muted small">{r.job?.client?.name} · {r.job?.title} · updated {fmtDate(r.updated_at)}</div></div>
+              <div className="muted small">{r.job?.client?.name} · {r.job?.title} · updated {fmtDate(r.updated_at)}</div>
+              <div className="muted small">{r.preparer && <>Prepared by {r.preparer.full_name}</>}{r.preparer && reviewerName(r) && ' · '}
+                {reviewerName(r) && <>{r.reviewer ? 'Reviewed by' : 'Reviewer'} <span className={r.assigned_reviewer_id === me && r.status === 'submitted' ? 'me' : ''}>{reviewerName(r)}</span></>}</div></div>
             <div className="row-side"><ReportStatusBadge s={r.status} rev={r.revision} /></div>
           </Link>
         ))}

@@ -25,6 +25,7 @@ export default function Layout() {
       <nav className="sidenav">
         <NavLink to="/" end>Dashboard</NavLink>
         <NavLink to="/jobs">Jobs</NavLink>
+        <NavLink to="/schedule">{hasRole('admin', 'manager', 'office') ? 'Schedule' : 'My schedule'}</NavLink>
         <NavLink to="/people">Technicians</NavLink>
         <NavLink to="/clients">Clients</NavLink>
         <div className="navhead">Modules</div>

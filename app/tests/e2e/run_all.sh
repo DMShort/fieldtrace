@@ -23,4 +23,5 @@ run sales
 run procedures
 run branding
 run sharing
+run schedule
 exit $fail
