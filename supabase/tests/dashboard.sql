@@ -51,5 +51,12 @@ select test.ok('issued: no longer waiting, turnaround about 9 days',
   (:'d'::jsonb -> 'reporting' ->> 'unreported')::int = 0 and (:'d'::jsonb -> 'reporting' ->> 'issued_30d')::int = 1
   and (:'d'::jsonb -> 'reporting' ->> 'turnaround_days')::numeric between 8.9 and 9.1, :'d'::jsonb ->> 'reporting');
 
+-- Getting started checklist
+select public.getting_started(:'co') as gs \gset
+select test.ok('getting started: counts what''s set up', (:'gs'::jsonb ->> 'jobs')::int > 0 and (:'gs'::jsonb ->> 'people')::int > 0 and (:'gs'::jsonb ->> 'clients')::int > 0
+  and (:'gs'::jsonb ->> 'issued')::int = 1 and :'gs'::jsonb ? 'rates' and :'gs'::jsonb ? 'procedures');
+:as_casey \g /dev/null
+select test.fails('getting started is for admins, managers and office', format('select public.getting_started(%L)', :'co'), 'Not allowed');
+
 select format('%s  %s%s', case when ok then 'PASS' else 'FAIL' end, name, case when not ok then '  → ' || coalesce(detail, '') else '' end) from test.results order by n;
 select format('dashboard: %s passed, %s failed', count(*) filter (where ok), count(*) filter (where not ok)) from test.results;

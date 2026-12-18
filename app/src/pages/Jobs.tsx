@@ -41,7 +41,8 @@ export default function Jobs() {
         </select>
       </div>
       <ErrorNote msg={jobs.error} />
-      {!jobs.loading && list.length === 0 && <Empty>No jobs match.</Empty>}
+      {!jobs.loading && list.length === 0 && <Empty>{((jobs.data ?? []) as Job[]).length === 0
+        ? <>No jobs yet. Choose <b>New job</b> to create your first, or turn an accepted quote into one from Quotes &amp; invoices.</> : 'No jobs match.'}</Empty>}
       <div className="list">
         {list.map((j) => (
           <Link key={j.id} to={`/jobs/${j.id}`} className="row card">

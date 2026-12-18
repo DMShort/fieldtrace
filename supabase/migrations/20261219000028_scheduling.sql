@@ -7,6 +7,9 @@
 --   the manager to decide on, never blocks: double-booked, on leave, rostered off, and qualification / eye test / VoC
 --   (where the site requires one) / suspension problems for the job's methods, checked against the booking's dates.
 -- Managers, admins and office staff plan. Technicians see their own schedule.
+-- • check_booking() runs the same checks for a booking not yet made, against a temporary row in a savepoint that is
+--   always rolled back. 'unstaffed' on the board lists jobs planned in the range with nobody booked.
+-- • The public demo's Riley booking deliberately shows a warning (no UT ticket).
 
 create table public.job_bookings (
   id          uuid primary key default gen_random_uuid(),
@@ -126,7 +129,6 @@ begin
   select * into b from public.job_bookings where id = p_booking;
   select * into j from public.jobs where id = b.job_id;
   select coalesce(requires_voc, false) into v_req from public.sites where id = j.site_id;
-  -- Clashes
   for e in select o.starts_on, o.ends_on, jj.job_number from public.job_bookings o join public.jobs jj on jj.id = o.job_id
             where o.member_id = b.member_id and o.id <> b.id and o.voided_at is null and o.job_id <> b.job_id
               and o.starts_on <= b.ends_on and o.ends_on >= b.starts_on loop
@@ -137,7 +139,6 @@ begin
   end loop;
   select count(*) into v_n from generate_series(b.starts_on, b.ends_on, interval '1 day') d where ft.roster_on(b.member_id, d::date) is false;
   if v_n > 0 then out := out || jsonb_build_object('kind', 'roster', 'text', format('Rostered off (R&R) on %s day%s', v_n, case when v_n = 1 then '' else 's' end)); end if;
-  -- Competence for each method on the job
   for m in select distinct method_code from public.job_pack_items where job_id = b.job_id and voided_at is null order by 1 loop
     select * into q from public.qualifications where member_id = b.member_id and method_code = m and voided_at is null
      order by (expires_on is null or expires_on >= b.ends_on) desc, level desc, expires_on desc nulls first limit 1;
@@ -197,7 +198,6 @@ begin
         'problems', ft.booking_problems(b.id)) order by b.starts_on), '[]')
       from public.job_bookings b join public.jobs j on j.id = b.job_id
      where b.company_id = p_company and b.voided_at is null and b.starts_on <= p_to and b.ends_on >= p_from and (v_mgr or b.member_id = v_me)),
-    -- Jobs planned in the range with nobody booked
     'unstaffed', case when v_mgr then (select coalesce(jsonb_agg(jsonb_build_object('job_id', j.id, 'job_number', j.job_number, 'title', j.title,
         'planned_start', j.planned_start, 'planned_end', j.planned_end, 'client', (select name from public.clients c where c.id = j.client_id),
         'methods', (select coalesce(jsonb_agg(distinct i.method_code), '[]') from public.job_pack_items i where i.job_id = j.id and i.voided_at is null)) order by j.planned_start), '[]')
@@ -214,7 +214,6 @@ declare v_co uuid; v_id uuid; v jsonb;
 begin
   select company_id into v_co from public.jobs where id = p_job;
   if v_co is null or not ft.has_role(v_co, '{admin,manager,office}') then raise exception 'Not allowed.'; end if;
-  -- Check against a temporary row inside a savepoint that is always rolled back.
   begin
     perform set_config('ft.change_reason', 'Booking check', true);
     insert into public.job_bookings (company_id, job_id, member_id, starts_on, ends_on) values (v_co, p_job, p_member, p_from, p_to) returning id into v_id;
@@ -262,7 +261,7 @@ begin
   if j2 is not null and jordan is not null then
     insert into public.job_bookings (company_id, job_id, member_id, starts_on, ends_on) values (co, j2, jordan, v_mon + 7, v_mon + 11);
   end if;
-  if riley is not null then   -- shows a warning: no UT ticket
+  if riley is not null then
     insert into public.job_bookings (company_id, job_id, member_id, starts_on, ends_on, notes) values (co, j1, riley, v_mon + 2, v_mon + 4, 'Trainee, assisting');
   end if;
   perform set_config('ft.workflow', '', true);

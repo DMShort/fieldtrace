@@ -6,6 +6,7 @@ import { daysUntil, fmtDate, today } from '../lib/format';
 import { Badge, Empty, ExpiryBadge, PageHeader } from '../components/ui';
 import { StatusBadge } from './Clients';
 import ManagerOverview from './ManagerOverview';
+import GettingStarted from './GettingStarted';
 
 import { CHANGE_LABEL, type ChangeType } from '../reports/types';
 interface PackChange { id: string; job_id: string; job_number: string; method_code: string; scope: string; change_type: ChangeType; change_reason: string; changed_at: string; changed_by_name: string | null; related_method: string | null }
@@ -43,6 +44,7 @@ export default function Dashboard() {
   return (
     <section>
       <PageHeader title={`Good ${greeting()}`} sub={`${current!.company.name} · ${fmtDate(today())}`} />
+      {manager && <GettingStarted cid={cid} />}
       {manager && <ManagerOverview cid={cid} />}
       <div className="stats">
         <Link to="/jobs" className="stat card"><b>{byStatus('in_progress').length}</b><span>In progress</span></Link>

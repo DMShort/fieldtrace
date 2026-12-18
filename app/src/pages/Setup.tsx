@@ -1,3 +1,4 @@
+import { Checklist, useGettingStarted } from './GettingStarted';
 import { useState } from 'react';
 import { supabase, MODULES } from '../lib/supabase';
 import { useSession } from '../lib/session';
@@ -21,6 +22,7 @@ export default function Setup() {
   const [modal, setModal] = useState<null | 'person' | 'client'>(null);
   const [err, setErr] = useState<string | null>(null);
   const c = company.data as Company | null;
+  const gs = useGettingStarted(cid);
 
   async function finish() {
     const { error } = await supabase.rpc('complete_setup', { p_company: cid });
@@ -61,7 +63,8 @@ export default function Setup() {
           <h3>Ready to go</h3>
           <p>Your licence includes:</p>
           <div className="chips">{MODULES.map((m) => <Badge key={m.key} tone={modules.has(m.key) ? 'ok' : 'neutral'}>{modules.has(m.key) ? '✔' : '—'} {m.name}</Badge>)}</div>
-          <p className="muted">Coming next as modules are switched on: equipment and calibration register, timesheet rates and overtime rules, quote and invoice settings.</p>
+          <p>After setup, these get you to your first report. The list stays on your dashboard and ticks off as you go:</p>
+          {gs && <Checklist g={gs} compact />}
           <ErrorNote msg={err} />
           <div className="wnav"><span /><button className="ghost" onClick={() => setStep(2)}>Back</button><button onClick={finish}>Finish setup</button></div>
         </div>

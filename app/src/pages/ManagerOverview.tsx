@@ -25,6 +25,8 @@ export default function ManagerOverview({ cid }: { cid: string }) {
   const o = useLoad(() => supabase.rpc('manager_dashboard', { p_company: cid }), [cid]);
   const d = o.data as Overview | null;
   if (!d) return null;
+  // Nothing to show until there's work in the system: the getting-started list does that job.
+  if (!Object.values(d.jobs).some((n) => n > 0)) return null;
   const r = d.reporting, m = d.money;
   return (
     <div className="overview">

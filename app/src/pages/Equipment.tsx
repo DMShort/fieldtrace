@@ -52,7 +52,8 @@ export default function Equipment() {
       </div>
 
       {tab === 'equipment' && (<>
-        {!eq.loading && list.length === 0 && <Empty>No equipment matches.</Empty>}
+        {!eq.loading && list.length === 0 && <Empty>{((eq.data ?? []) as Eq[]).length === 0
+          ? <>No equipment yet. Choose <b>Add equipment</b> for each flaw detector, probe, yoke and block, with its calibration date.</> : 'No equipment matches.'}</Empty>}
         <table className="tbl">
           <thead><tr><th>Item</th><th>Serial / asset</th><th>Held by</th><th>Status</th><th>Calibration</th></tr></thead>
           <tbody>{list.map((e) => (
