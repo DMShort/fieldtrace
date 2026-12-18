@@ -319,3 +319,11 @@ label.chk input { width: auto; }
 label.chk.big { white-space: normal; align-items: flex-start; gap: 10px; } label.chk.big input { margin-top: 4px; }
 
 .row-main .me { font-weight: 700; color: var(--accent); }
+
+/* Accounting export */
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 12px; align-items: end; }
+.acct-new { padding-bottom: 12px; }
+.acct-settings summary { cursor: pointer; } .acct-settings summary h3 { display: inline; margin-right: 8px; }
+.amber-text { color: var(--amber, #f59e0b); }
+@media (max-width: 760px) { .grid3 { grid-template-columns: 1fr 1fr; } .acct-new { grid-column: 1 / -1; padding: 0; } }
+.plain-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }

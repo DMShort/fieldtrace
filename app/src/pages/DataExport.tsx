@@ -17,7 +17,8 @@ export function toCsv(rows: Record<string, unknown>[]) {
   const cell = (v: unknown) => {
     if (v === null || v === undefined) return '';
     const s = typeof v === 'object' ? JSON.stringify(v) : String(v);
-    return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""')}"` : s;   // no spreadsheet formulas
+    const risky = /^[=+\-@]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s);   // text a spreadsheet would run as a formula (plain negative numbers are fine)
+    return /[",\n\r]/.test(s) || risky ? `"${(risky ? "'" : '') + s.replace(/"/g, '""')}"` : s;
   };
   return '\uFEFF' + [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\r\n');
 }

@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { useLoad, friendlyError, voidRecord, type Client, type Site } from '../lib/data';
 import { fmtDate, today } from '../lib/format';
+import AccountingExport from './AccountingExport';
 import { Badge, Empty, ErrorNote, Field, Modal, PageHeader, Tabs, VoidButton } from '../components/ui';
 import { BANDS, KINDS, KIND_LABEL, UNITS, money } from './common';
 
@@ -20,15 +21,16 @@ interface InvoiceRow { id: string; kind: string; invoice_number: string | null; 
 export default function Commercial() {
   const { current, hasRole } = useSession();
   const cid = current!.company_id;
-  const [tab, setTab] = useState<'quotes' | 'invoices' | 'rates'>('quotes');
+  const [tab, setTab] = useState<'quotes' | 'invoices' | 'rates' | 'export'>('quotes');
   if (!hasRole('admin', 'manager', 'office')) return <section><PageHeader title="Quotes & invoices" /><Empty>Prices are visible to managers and office staff only.</Empty></section>;
   return (
     <section>
       <PageHeader title="Quotes & invoices" sub="Quote from your rate cards; accepted quotes become jobs. Invoice from the job — quoted items, approved timesheets and site changes." />
-      <div className="tabbar"><Tabs value={tab} onChange={setTab} tabs={[{ key: 'quotes', label: 'Quotes' }, { key: 'invoices', label: 'Invoices' }, { key: 'rates', label: 'Rate cards' }]} /></div>
+      <div className="tabbar"><Tabs value={tab} onChange={setTab} tabs={[{ key: 'quotes', label: 'Quotes' }, { key: 'invoices', label: 'Invoices' }, { key: 'rates', label: 'Rate cards' }, { key: 'export', label: 'Export to accounts' }]} /></div>
       {tab === 'quotes' && <Quotes cid={cid} />}
       {tab === 'invoices' && <Invoices cid={cid} />}
       {tab === 'rates' && <RateCards cid={cid} />}
+      {tab === 'export' && <AccountingExport cid={cid} />}
     </section>
   );
 }
