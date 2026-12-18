@@ -2,6 +2,7 @@
 // who it went to, whether it's been opened, and withdraw it.
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { useSession } from '../lib/session';
 import { useLoad, friendlyError } from '../lib/data';
 import { fmtDate, fmtDateTime } from '../lib/format';
 import { Badge, ErrorNote, Field, Modal } from '../components/ui';
@@ -24,8 +25,18 @@ export function mailtoUrl(to: string[], cc: string[], subject: string, body: str
   return `mailto:${to.map(encodeURIComponent).join(',')}?${q.join('&')}`;
 }
 
+/** Whether the company allows client links (Company → Sharing with clients). */
+function useClientLinks() {
+  const { current } = useSession();
+  const r = useLoad(() => supabase.from('companies').select('client_links').eq('id', current!.company_id).single(), [current!.company_id]);
+  return (r.data as { client_links: boolean } | null)?.client_links;
+}
+
 export function SendButton({ kind, id, defaultTo, onDone }: { kind: DocKind; id: string; defaultTo?: string | null; onDone?: () => void }) {
   const [open, setOpen] = useState(false);
+  const allowed = useClientLinks();
+  if (allowed === undefined) return null;
+  if (!allowed) return <span className="muted small" title="Turned off in Company → Sharing with clients">Client links off — attach the PDF to your email</span>;
   return <>
     <button className="ghost" onClick={() => setOpen(true)}>Send to client…</button>
     {open && <SendModal kind={kind} id={id} defaultTo={defaultTo} onClose={() => { setOpen(false); onDone?.(); }} />}
@@ -95,6 +106,7 @@ export function SendHistory({ kind, id, refresh }: { kind: DocKind; id: string; 
   const links = useLoad(() => supabase.from('document_links')
     .select('id, created_at, expires_at, revoked_at, revoke_reason, views, first_viewed_at, last_viewed_at, by:company_members!created_by(full_name), sends:document_sends(id, to_emails, cc_emails, status, error, created_at)')
     .eq(COL[kind], id).order('created_at', { ascending: false }), [kind, id, n, refresh]);
+  const allowed = useClientLinks();
   const list = (links.data ?? []) as unknown as Link[];
   if (!list.length) return null;
   async function revoke(l: Link) {
@@ -107,8 +119,9 @@ export function SendHistory({ kind, id, refresh }: { kind: DocKind; id: string; 
   return (
     <div className="card send-history no-print">
       <h3>Sent to client</h3>
+      {allowed === false && <p className="muted small">Client links are turned off for your company, so these links don't work.</p>}
       <ul className="plain">{list.map((l) => {
-        const state = l.revoked_at ? <Badge tone="neutral">Withdrawn</Badge> : l.expires_at < now ? <Badge tone="neutral">Expired</Badge>
+        const state = l.revoked_at ? <Badge tone="neutral">Withdrawn</Badge> : allowed === false ? <Badge tone="neutral">Links off</Badge> : l.expires_at < now ? <Badge tone="neutral">Expired</Badge>
           : l.views ? <Badge tone="ok">Opened {l.views}×</Badge> : <Badge tone="amber">Not opened yet</Badge>;
         return (
           <li key={l.id} className="line">
@@ -118,7 +131,7 @@ export function SendHistory({ kind, id, refresh }: { kind: DocKind; id: string; 
               <div className="muted small">by {l.by?.full_name ?? '—'} · {l.revoked_at ? `withdrawn: ${l.revoke_reason}` : `link ${l.expires_at < now ? 'expired' : 'works until'} ${fmtDate(l.expires_at)}`}
                 {l.last_viewed_at && ` · last opened ${fmtDateTime(l.last_viewed_at)}`}</div>
             </span>
-            <span className="send-state">{state}{!l.revoked_at && l.expires_at > now && <button className="ghost small" onClick={() => revoke(l)}>Withdraw</button>}</span>
+            <span className="send-state">{state}{allowed !== false && !l.revoked_at && l.expires_at > now && <button className="ghost small" onClick={() => revoke(l)}>Withdraw</button>}</span>
           </li>);
       })}</ul>
       <ErrorNote msg={err} />

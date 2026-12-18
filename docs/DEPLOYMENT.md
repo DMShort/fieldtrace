@@ -75,6 +75,10 @@ message filled in, so the email comes from the company's own address and mail sy
 copy, the link (only a hash of its token) and a record of who the email was addressed to. It counts each time the
 link is opened.
 
+Each company chooses whether client links are allowed (Company → Sharing with clients; admins only, audited).
+With links off, nothing is viewable from outside: no new links, and links already sent stop working at once.
+Documents then go as PDFs (Print / Save as PDF) attached to the company's own email.
+
 One edge function, `shared-file`, serves the logo, accreditation mark and photos on a shared document. It returns
 only files the issued copy refers to, while the link is live. Deploy it with JWT verification **off**, because the
 link token is the permission. No email provider or secrets are needed.

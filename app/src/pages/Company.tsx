@@ -13,7 +13,7 @@ interface Co {
   id: string; name: string; abn: string | null; address: string | null; phone: string | null; email: string | null;
   logo_path: string | null; brand_colour: string | null; report_footer: string | null;
   accreditation_text: string | null; accreditation_logo_path: string | null; accredited_methods: string[];
-  payment_details: string | null; invoice_terms_days: number; quote_terms: string | null; charge_ordinary_hours: number;
+  payment_details: string | null; invoice_terms_days: number; client_links: boolean; quote_terms: string | null; charge_ordinary_hours: number;
 }
 
 export default function Company() {
@@ -29,6 +29,7 @@ export default function Company() {
       <Branding c={c} onSaved={co.reload} />
       <Accreditation c={c} onSaved={co.reload} />
       {hasModule('commercial') && <Invoicing c={c} onSaved={co.reload} />}
+      <ClientSharing c={c} onSaved={co.reload} />
       <DataExport />
       <p className="muted small">Modules on this account: {MODULES.filter((m) => m.base || hasModule(m.key)).map((m) => m.name).join(', ')}.</p>
     </section>
@@ -178,6 +179,29 @@ function Invoicing({ c, onSaved }: { c: Co; onSaved: () => void }) {
       <Field label="Standard quote terms"><textarea rows={3} value={f.quote_terms} onChange={(e) => setF({ ...f, quote_terms: e.target.value })} /></Field>
       <button onClick={() => s.save({ payment_details: f.payment_details.trim() || null, quote_terms: f.quote_terms.trim() || null,
         invoice_terms_days: Number(f.invoice_terms_days || 30), charge_ordinary_hours: Number(f.charge_ordinary_hours || 8) })}>Save</button>
+      <ErrorNote msg={s.err} />
+    </div>
+  );
+}
+
+function ClientSharing({ c, onSaved }: { c: Co; onSaved: () => void }) {
+  const s = useSave(c, onSaved);
+  const [busy, setBusy] = useState(false);
+  async function toggle(on: boolean) {
+    if (!on && !confirm('Turn client links off? Every link already sent to clients will stop working straight away.')) return;
+    setBusy(true); await s.save({ client_links: on }, on ? 'Client links on' : 'Client links off'); setBusy(false);
+  }
+  return (
+    <div className="card">
+      <div className="pagehead"><h3>Sharing with clients</h3>{s.ok && <span className="ok-text small">✓ {s.ok}</span>}</div>
+      <label className="chk big">
+        <input type="checkbox" aria-label="Allow client links" checked={c.client_links} disabled={busy} onChange={(e) => toggle(e.target.checked)} />
+        <span><b>Allow client links</b><br />
+          <span className="muted small">Lets you send a client a private link to an issued report, quote or invoice, so they can view and print it without an account.</span></span>
+      </label>
+      <p className="muted small">{c.client_links
+        ? 'Turn this off if nothing should be viewable from outside your company. You\'ll then send documents as PDFs (Print / Save as PDF) attached to your own email.'
+        : 'Client links are off. Nothing can be viewed from outside your company, and links sent before don\'t work. Send documents as PDFs attached to your own email.'}</p>
       <ErrorNote msg={s.err} />
     </div>
   );

@@ -62,6 +62,7 @@ async def session(br, email, w=1280, h=900):
     return pg
 
 async def main():
+    errs_extra = []
     co = psql("select id from public.companies where is_demo")
     os.makedirs(os.path.join(FILES, 'company-files', co, 'branding'), exist_ok=True)
     im = Image.new('RGB', (600, 160), (122, 31, 92)); b = io.BytesIO(); im.save(b, 'PNG')
@@ -137,7 +138,20 @@ async def main():
         check('client sees the quote as sent', 'Shutdown NDT' in qt and 'Quote' in qt and 'Unchanged since issue' in qt, qt[:300])
         check('quote history: link created', 'Link created' in await sam.inner_text('.send-history'))
 
-        errs = casey.errs + sam.errs + client.errs
+        # Admin turns client links off
+        alex = await session(br, 'admin@demo.fieldtrace')
+        await alex.goto(f'{B}/company'); await alex.wait_for_selector('text=Sharing with clients')
+        alex.once('dialog', lambda d: asyncio.ensure_future(d.accept()))
+        await alex.locator('input[aria-label="Allow client links"]').click(); await alex.wait_for_selector('text=Client links are off')
+        check('admin turns client links off', psql("select client_links from public.companies where is_demo") == 'f')
+        await client.goto(qurl); await client.wait_for_selector('text=Document unavailable')
+        check('links already sent stop working', 'withdrawn' in await client.inner_text('body'))
+        await sam.goto(f'{B}/{quote}'); await sam.wait_for_selector('.paper'); await sam.wait_for_timeout(500)
+        check('no Send button, PDF hint instead', await sam.locator('text=Send to client').count() == 0 and await sam.locator('text=Client links off').count() == 1)
+        check('history says the links are off', 'Links off' in await sam.inner_text('.send-history'))
+        alex.errs and errs_extra.extend(alex.errs)
+
+        errs = casey.errs + sam.errs + client.errs + errs_extra
         check('no page errors', not errs, errs)
         for r in results: print(*[x for x in r if x])
         npass = sum(r[0] == 'PASS' for r in results); nfail = len(results) - npass

@@ -85,5 +85,23 @@ select test.fails('expired link no longer opens', format($$select public.open_sh
 delete from public.document_links where id = :'lid';
 select test.ok('links can''t be deleted', exists (select 1 from public.document_links where id = :'lid'));
 
+-- Company switches client links off
+select public.create_document_link('report', (select id from public.report_issues where report_id = :'rep' and revision = 1), 30) ->> 'token' as t3 \gset
+select test.ok('new link works while links are on', (public.open_shared_document(:'t3') ->> 'kind') = 'report');
+:as_sam \g /dev/null
+update public.companies set client_links = false where id = :'co';
+select test.ok('only admins can turn client links off', (select client_links from public.companies where id = :'co'));
+:as_admin \g /dev/null
+update public.companies set client_links = false where id = :'co';
+select test.ok('admin turns client links off (audited)', exists (select 1 from public.audit_entries where record_id = :'co' and 'client_links' = any(changed_fields)));
+:as_sam \g /dev/null
+select test.fails('no new links while off', format($$select public.create_document_link('report', %L)$$, (select id from public.report_issues where report_id = :'rep' and revision = 1)), 'turned off');
+select test.fails('existing links stop working', format($$select public.open_shared_document(%L)$$, :'t3'), 'withdrawn');
+select test.fails('and their files', format($$select public.shared_document_file_ok(%L, %L)$$, :'t3', :'co' || '/branding/logo-x.png'), 'withdrawn');
+:as_admin \g /dev/null
+update public.companies set client_links = true where id = :'co';
+:as_sam \g /dev/null
+select test.ok('turned back on: unexpired links work again', (public.open_shared_document(:'t3') ->> 'kind') = 'report');
+
 select format('%s  %s%s', case when ok then 'PASS' else 'FAIL' end, name, case when not ok then '  → ' || coalesce(detail, '') else '' end) from test.results order by n;
 select format('sharing: %s passed, %s failed', count(*) filter (where ok), count(*) filter (where not ok)) from test.results;
