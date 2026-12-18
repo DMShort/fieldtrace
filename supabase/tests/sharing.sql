@@ -57,7 +57,10 @@ select test.ok('openings counted and in the audit trail',
 -- Email record
 select test.fails('bad email address refused', format($$select public.record_document_send(%L, '{not-an-email}', '{}', 's', null, 'sent', null, null)$$, :'lid'), 'email addresses');
 select public.record_document_send(:'lid', '{qa@westbay.example}', '{}', 'Report from Coastline', 'Hi', 'sent', 'dev', null) \g /dev/null
-select test.ok('send recorded and visible to the sender', (select count(*) = 1 from public.document_sends where link_id = :'lid' and to_emails = '{qa@westbay.example}'));
+select public.record_document_send(:'lid', '{priya@westbay.example}', '{}', 'Report', null, 'drafted', 'mail-app', null) \g /dev/null
+select test.ok('email written in the mail app is recorded as drafted', exists (select 1 from public.audit_entries where reason = 'Email drafted in mail app to priya@westbay.example'));
+select test.fails('unknown status refused', format($$select public.record_document_send(%L, '{a@b.co}', '{}', 's', null, 'delivered', null, null)$$, :'lid'), 'status_check');
+select test.ok('send recorded and visible to the sender', (select count(*) = 1 from public.document_sends where link_id = :'lid' and to_emails = '{qa@westbay.example}') and (select count(*) = 2 from public.document_sends where link_id = :'lid'));
 :as_casey \g /dev/null
 select test.ok('technicians don''t see sharing history', not exists (select 1 from public.document_links) and not exists (select 1 from public.document_sends));
 

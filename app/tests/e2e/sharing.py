@@ -53,6 +53,7 @@ select r.id || '/issued/' || i.id from public.reports r join public.report_issue
 
 async def session(br, email, w=1280, h=900):
     ctx = await br.new_context(viewport={'width': w, 'height': h}, timezone_id='Australia/Perth')
+    await ctx.add_init_script("window.__mailto = []; window.open = (u) => { window.__mailto.push(String(u)); return null; };")
     pg = await ctx.new_page(); pg.errs = []
     pg.on('pageerror', lambda e: pg.errs.append(str(e)))
     await pg.goto(B); await pg.wait_for_selector('input[type=email]')
@@ -79,19 +80,23 @@ async def main():
         await sam.click('button:has-text("Send to client…")'); await sam.wait_for_selector('.modal')
         check('client billing email filled in', await sam.locator('.modal label:has-text("To") input').input_value() == 'qa@westbay.example')
         await sam.fill('.modal label:has-text("CC") input', 'not an email')
-        check('bad address blocks sending', await sam.locator('.modal button:has-text("Send email")').is_disabled())
+        check('bad address blocks sending', await sam.locator('.modal button:has-text("Write email")').is_disabled())
         await sam.fill('.modal label:has-text("CC") input', 'priya@westbay.example')
         await sam.fill('.modal textarea', 'Hi Priya, Digester 3 report attached.')
-        await sam.click('.modal button:has-text("Send email")'); await sam.wait_for_selector('.modal >> text=Sent to')
+        await sam.click('.modal button:has-text("Write email")'); await sam.wait_for_selector('.modal >> text=email app should now have')
         url = await sam.locator('input[aria-label="Client link"]').input_value()
         check('sent: link shown', url.startswith(B + '/d/') and len(url.split('/d/')[1]) == 64, url)
         await sam.click('.modal button:has-text("Done")'); await sam.wait_for_selector('.send-history')
         hist = await sam.inner_text('.send-history')
-        check('history: emailed to, not opened yet', 'Emailed to qa@westbay.example' in hist and 'priya@westbay.example' in hist and 'Not opened yet' in hist, hist)
-        await sam.wait_for_timeout(700)
+        check('history: email written to, not opened yet', 'Email written to qa@westbay.example' in hist and 'priya@westbay.example' in hist and 'Not opened yet' in hist, hist)
+        from urllib.parse import unquote
+        mails = await sam.evaluate('window.__mailto')
+        m0 = unquote(mails[0]) if mails else ''
+        check('opens the user\'s own mail app: to, cc, subject, message and link filled in',
+              len(mails) == 1 and m0.startswith('mailto:qa@westbay.example?cc=priya@westbay.example') and 'Report FT-' in m0 and 'Hi Priya, Digester 3 report attached.' in m0 and url in m0, m0)
         log = open(LOG, 'rb').read()[logpos:].decode('utf-8', 'replace') if os.path.exists(LOG) else ''
-        check('email handed to the mail sender (local: printed)', '[email] to qa@westbay.example cc priya@westbay.example' in log and url in log, log[-400:])
-        check('send in the audit trail', psql("select count(*) from audit.log where reason = 'Emailed to qa@westbay.example'") == '1')
+        check('nothing goes through Fieldtrace\'s server as email', '[email]' not in log and '/functions/v1/send-document' not in log)
+        check('recorded in the audit trail', psql("select count(*) from audit.log where reason = 'Email drafted in mail app to qa@westbay.example'") == '1')
 
         # The client, no account
         cctx = await br.new_context(viewport={'width': 1280, 'height': 900}); client = await cctx.new_page(); client.errs = []

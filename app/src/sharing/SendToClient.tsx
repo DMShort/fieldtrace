@@ -17,14 +17,11 @@ export const shareUrl = (token: string) => `${location.origin}/d/${token}`;
 const emails = (s: string) => s.split(/[\s,;]+/).map((e) => e.trim()).filter(Boolean);
 const validEmail = (e: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
 
-async function invokeSend(body: Record<string, unknown>) {
-  const { data, error } = await supabase.functions.invoke('send-document', { body });
-  if (error) {
-    let msg = error.message;
-    try { const j = await (error as { context?: Response }).context?.json(); if (j?.error) msg = j.error; } catch { /* keep */ }
-    throw new Error(msg);
-  }
-  return data as { status: 'sent' | 'not_configured' | 'failed'; url: string; error?: string };
+/** The email the user's own mail app opens with (Outlook, Gmail…). Fieldtrace never sends it. */
+export function mailtoUrl(to: string[], cc: string[], subject: string, body: string) {
+  const q = [`subject=${encodeURIComponent(subject)}`, `body=${encodeURIComponent(body)}`];
+  if (cc.length) q.unshift(`cc=${cc.map(encodeURIComponent).join(',')}`);
+  return `mailto:${to.map(encodeURIComponent).join(',')}?${q.join('&')}`;
 }
 
 export function SendButton({ kind, id, defaultTo, onDone }: { kind: DocKind; id: string; defaultTo?: string | null; onDone?: () => void }) {
@@ -48,12 +45,16 @@ function SendModal({ kind, id, defaultTo, onClose }: { kind: DocKind; id: string
 
   async function send() {
     setBusy(true); setErr(null);
-    try {
-      const r = await invokeSend({ kind, id, to: toList, cc: ccList, message: message.trim() || null, days, app_url: location.origin });
-      if (r.status === 'sent') setDone({ text: `Sent to ${toList.join(', ')}. You'll see here when it's opened.`, url: r.url });
-      else if (r.status === 'not_configured') setDone({ text: 'Email sending isn\'t set up for Fieldtrace yet, so nothing was emailed. Copy the link below and send it from your own email.', url: r.url });
-      else setErr(`The email couldn't be sent (${r.error ?? 'unknown error'}). The link below still works — copy it and send it yourself.`), setDone({ text: '', url: r.url });
-    } catch (e) { setErr(friendlyError((e as Error).message)); }
+    const { data, error } = await supabase.rpc('create_document_link', { p_kind: kind, p_id: id, p_days: days });
+    if (error) { setErr(friendlyError(error.message)); setBusy(false); return; }
+    const l = data as { link_id: string; token: string; expires_at: string; label: string; company: string };
+    const url = shareUrl(l.token);
+    const subject = `${NOUN[kind][0].toUpperCase()}${NOUN[kind].slice(1)} ${l.label} from ${l.company}`;
+    const until = new Date(l.expires_at).toLocaleDateString('en-AU');
+    const body = `${message.trim() || `Please find ${NOUN[kind]} ${l.label} at the link below.`}\n\n${url}\n\nYou can print it or save it as a PDF from that page. The link works until ${until}.`;
+    await supabase.rpc('record_document_send', { p_link: l.link_id, p_to: toList, p_cc: ccList, p_subject: subject, p_message: message.trim() || null, p_status: 'drafted', p_ref: 'mail-app', p_error: null });
+    window.open(mailtoUrl(toList, ccList, subject, body), '_self');
+    setDone({ text: 'Your email app should now have the email ready to send, with the link in it. If it didn\'t open, copy the link below into an email.', url });
     setBusy(false);
   }
   async function linkOnly() {
@@ -67,14 +68,14 @@ function SendModal({ kind, id, defaultTo, onClose }: { kind: DocKind; id: string
     <Modal title={`Send ${NOUN[kind]} to client`} onClose={onClose}
       footer={done ? <button onClick={onClose}>Done</button> : <>
         <button className="ghost" disabled={busy} onClick={linkOnly}>Just create a link</button>
-        <button disabled={busy || !toList.length || !!bad} onClick={send}>{busy ? 'Sending…' : 'Send email'}</button></>}>
+        <button disabled={busy || !toList.length || !!bad} onClick={send}>{busy ? 'Opening…' : 'Write email'}</button></>}>
       {done ? <div className="sent-done">
         {done.text && <p>{done.text}</p>}
         <div className="copy-link"><input readOnly value={done.url} aria-label="Client link" onFocus={(e) => e.target.select()} />
           <button className="ghost small" onClick={() => navigator.clipboard?.writeText(done.url)}>Copy</button></div>
         <ErrorNote msg={err} />
       </div> : <>
-        <p className="muted small">The client gets a private link to the copy exactly as issued, checked against its fingerprint. They don't need an account. You'll see when it's opened, and you can withdraw the link at any time.</p>
+        <p className="muted small">The email opens in your own email app, from your address, with a private link to the copy exactly as issued. The client doesn't need an account. Fieldtrace doesn't send or read the email; it records who you addressed it to, shows when the link is opened, and lets you withdraw it.</p>
         <Field label="To"><input value={to} onChange={(e) => setTo(e.target.value)} placeholder="name@client.com.au — separate several with commas" /></Field>
         <Field label="CC (optional)"><input value={cc} onChange={(e) => setCc(e.target.value)} /></Field>
         <Field label="Message (optional)"><textarea rows={3} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Hi Priya, please find the report for Digester 3 attached via the link below." /></Field>
@@ -112,7 +113,7 @@ export function SendHistory({ kind, id, refresh }: { kind: DocKind; id: string; 
         return (
           <li key={l.id} className="line">
             <span>
-              {l.sends.length ? l.sends.map((s) => <div key={s.id}>{s.status === 'sent' ? 'Emailed' : 'Email failed'} to <b>{s.to_emails.join(', ')}</b>{s.cc_emails.length > 0 && ` (cc ${s.cc_emails.join(', ')})`} <span className="muted small">{fmtDateTime(s.created_at)}{s.error && ` · ${s.error}`}</span></div>)
+              {l.sends.length ? l.sends.map((s) => <div key={s.id}>{s.status === 'drafted' ? 'Email written' : s.status === 'sent' ? 'Emailed' : 'Email failed'} to <b>{s.to_emails.join(', ')}</b>{s.cc_emails.length > 0 && ` (cc ${s.cc_emails.join(', ')})`} <span className="muted small">{fmtDateTime(s.created_at)}{s.error && ` · ${s.error}`}</span></div>)
                 : <div>Link created <span className="muted small">{fmtDateTime(l.created_at)}</span></div>}
               <div className="muted small">by {l.by?.full_name ?? '—'} · {l.revoked_at ? `withdrawn: ${l.revoke_reason}` : `link ${l.expires_at < now ? 'expired' : 'works until'} ${fmtDate(l.expires_at)}`}
                 {l.last_viewed_at && ` · last opened ${fmtDateTime(l.last_viewed_at)}`}</div>
