@@ -67,6 +67,9 @@ Still to do in Supabase (shared project, so leave the Site URL alone):
 - Demo visitors' uploaded photos stay in storage after a reset; clear old demo folders in `company-files` now and then.
 - The public demo (`companies.public_demo`) can't send invite emails.
 
+If a push to `main` doesn't build on its own, check that the Cloudflare GitHub app still has access to the repo
+(Cloudflare → Workers & Pages → fieldtrace → Settings → Builds).
+
 ## Sending documents to clients
 
 Reports, quotes and invoices go to clients as a private link (`/d/<token>`) to the issued copy. Fieldtrace never
