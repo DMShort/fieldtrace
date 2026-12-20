@@ -22,7 +22,7 @@ export function steps(g: GS, has: (m: ModuleKey) => boolean): Step[] {
       text: g.details && !g.branding ? 'Details done. Add your logo and brand colour when you have them; they print on every document.'
         : 'ABN, address and your logo. They print on every report, quote and invoice.' },
     { key: 'people', done: g.people > 0 && g.people_ready > 0, to: '/people', title: 'Technicians, with certificates and eye tests',
-      text: g.people === 0 ? 'Add your technicians. Each gets an invite to sign in.'
+      text: g.people === 0 ? 'Add your technicians — or import them, with their certificates and eye tests, from your spreadsheets (Import from spreadsheets).'
         : `${g.people} technician${g.people === 1 ? '' : 's'} added. Add their ISO 9712 certificates and eye tests so Fieldtrace can check who can sign which work.` },
     { key: 'clients', done: g.clients > 0 && g.sites > 0, to: '/clients', title: 'Clients and their sites',
       text: 'Add the clients you work for and their sites. Mark sites that need a VoC.' },

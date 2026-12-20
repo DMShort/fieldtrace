@@ -10,6 +10,7 @@ import Jobs, { JobDetail } from './pages/Jobs';
 import Audit from './pages/Audit';
 import Setup from './pages/Setup';
 import Licence from './pages/Licence';
+import ImportPage from './import/ImportPage';
 import { ModuleGate } from './pages/Placeholder';
 import Reports from './reports/Reports';
 import ReportPage from './reports/ReportPage';
@@ -79,6 +80,7 @@ function Routed() {
         {manager && <Route path="limits" element={<Limits />} />}
         {admin && <Route path="licence" element={<Licence />} />}
         {admin && <Route path="company" element={<Company />} />}
+        {admin && <Route path="import" element={<ImportPage />} />}
         <Route path="schedule" element={<Schedule />} />
         {isVendor && <Route path="vendor" element={<Vendor />} />}
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,0 +1,18 @@
+.imp-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.imp-kind { display: flex; flex-direction: column; gap: 6px; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.imp-kind:hover { border-color: var(--accent); }
+.imp-order { grid-column: 1 / -1; }
+.imp-step { margin-bottom: 14px; }
+.imp-step h3 { margin-top: 0; }
+.imp-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.imp-paste { margin-top: 10px; }
+.imp-paste textarea { width: 100%; margin: 6px 0; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.imp-map { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 14px; }
+.imp-map .req { color: var(--bad, #f04438); }
+.imp-map small { display: block; margin-top: 2px; }
+.imp-preview { max-height: 460px; overflow: auto; border: 1px solid var(--line, rgba(127,127,127,.3)); border-radius: 6px; }
+.imp-preview table { margin: 0; }
+.imp-preview th { position: sticky; top: 0; background: var(--panel, #1b2330); z-index: 1; }
+.bad-text { color: var(--bad, #f04438); }
+.imp-done h3 { color: var(--ok, #12b76a); }
+.imp-map { align-items: start; } .imp-map .field { display: flex; flex-direction: column; gap: 4px; justify-content: flex-start; } .imp-map select { height: auto; }

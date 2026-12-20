@@ -98,3 +98,7 @@ echo "── preview"
 fresh ft_test_preview
 psql "$BASE/ft_test_preview" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql > /dev/null
 psql "$BASE/ft_test_preview" -X -q -f supabase/tests/preview.sql 2>&1 | grep -v '^$'
+echo "── import"
+fresh ft_test_import
+psql "$BASE/ft_test_import" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql > /dev/null
+psql "$BASE/ft_test_import" -X -q -f supabase/tests/import.sql 2>&1 | grep -v '^$'
