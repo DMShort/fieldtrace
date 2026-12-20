@@ -82,3 +82,7 @@ echo "── accounting export"
 fresh ft_test_acct
 psql "$BASE/ft_test_acct" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql > /dev/null
 psql "$BASE/ft_test_acct" -X -q -f supabase/tests/accounting.sql 2>&1 | grep -v '^$'
+echo "── raw data"
+fresh ft_test_raw
+psql "$BASE/ft_test_raw" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql > /dev/null
+psql "$BASE/ft_test_raw" -X -q -f supabase/tests/raw_data.sql 2>&1 | grep -v '^$'

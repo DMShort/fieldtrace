@@ -10,7 +10,7 @@ import Jobs, { JobDetail } from './pages/Jobs';
 import Audit from './pages/Audit';
 import Setup from './pages/Setup';
 import Licence from './pages/Licence';
-import { ModuleGate, Placeholder } from './pages/Placeholder';
+import { ModuleGate } from './pages/Placeholder';
 import Reports from './reports/Reports';
 import ReportPage from './reports/ReportPage';
 import WorksheetEditor from './reports/WorksheetEditor';
@@ -18,6 +18,7 @@ import Library from './reports/Library';
 import Procedures, { ProcedurePage } from './reports/Procedures';
 import Company from './pages/Company';
 import Schedule from './schedule/Schedule';
+import RawData from './rawdata/RawData';
 import Limits from './reports/Limits';
 import Equipment, { EquipmentDetail } from './pages/Equipment';
 import ClientReport from './reports/ClientReport';
@@ -62,7 +63,7 @@ function Routed() {
         <Route path="reports" element={<Reports />} />
         <Route path="reports/:id" element={<ReportPage />} />
         <Route path="worksheets/:id" element={<WorksheetEditor />} />
-        <Route path="raw-data" element={<ModuleGate module="raw_data" title="Raw data"><Placeholder title="Raw data" /></ModuleGate>} />
+        <Route path="raw-data" element={<ModuleGate module="raw_data" title="Raw data"><RawData /></ModuleGate>} />
         <Route path="timesheets" element={<ModuleGate module="timesheets" title="Timesheets"><Timesheets /></ModuleGate>} />
         <Route path="commercial" element={<ModuleGate module="commercial" title="Quotes & invoices"><Commercial /></ModuleGate>} />
         <Route path="quotes/:id" element={<ModuleGate module="commercial" title="Quotes & invoices"><QuotePage /></ModuleGate>} />

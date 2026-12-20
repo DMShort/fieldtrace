@@ -200,6 +200,7 @@ export const TEMPLATES: WorksheetTemplate[] = [
     t('Test conditions', 'cal_block', 'Calibration / reference block', { placeholder: 'e.g. 5-step block CN-RB-03' }),
     nf('Test conditions', 'velocity', 'Velocity', 'm/s'),
     t('Test conditions', 'cal_check', 'Calibration check before / after', { placeholder: 'e.g. 3.00 / 10.00 mm OK before and after', wide: true }),
+    t('Test conditions', 'uncertainty', 'Measurement uncertainty', { placeholder: 'e.g. ±0.10 mm (k = 2, about 95 %)' }),
     ...results('e.g. No access to P3 — clamp'),
   ], [
     { key: 'location', label: 'Location' },

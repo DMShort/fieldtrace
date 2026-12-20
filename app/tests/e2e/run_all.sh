@@ -26,4 +26,5 @@ run sharing
 run schedule
 run accounting
 run pdf
+run rawdata
 exit $fail

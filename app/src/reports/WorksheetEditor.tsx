@@ -1,3 +1,4 @@
+import WorksheetRawData from '../rawdata/WorksheetRawData';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -13,6 +14,7 @@ import { ITEM_TYPES, applyDetail, itemSummary, itemType, visibleFields, type Ite
 // Results for one job-pack item, filled in on site.
 export default function WorksheetEditor() {
   const { id } = useParams();
+  const { hasModule } = useSession();
   const ws = useLoad(() => supabase.from('worksheets')
     .select('*, job:jobs(job_number, title, client:clients(name), site:sites(name)), item:job_pack_items(scope, seq), technician:company_members!technician_id(full_name), reviser:company_members!revised_by(full_name)')
     .eq('id', id!).maybeSingle(), [id]);
@@ -38,6 +40,7 @@ export default function WorksheetEditor() {
       <Complete ws={w} tick={tick} onChange={() => { ws.reload(); changed(); }} />
       <Header ws={w} template={t} rules={(rules.data ?? []) as TemplateRule[]} locked={locked} onSaved={() => { ws.reload(); changed(); }} />
       <EquipmentPanel ws={w} rows={(eq.data ?? []) as WsEquipment[]} locked={locked} onChange={() => { eq.reload(); changed(); }} />
+      {hasModule('raw_data') && <WorksheetRawData ws={w} template={t} locked={locked} tick={tick} onChange={() => { ws.reload(); changed(); }} />}
       <ConsumablesPanel ws={w} rows={(cons.data ?? []) as WsConsumable[]} locked={locked} required={((rules.data ?? []) as TemplateRule[]).some((r) => r.key === '_consumables')} onChange={() => { cons.reload(); changed(); }} />
       {t.kind === 'thickness'
         ? <ThicknessGrid ws={w} rows={(rows.data ?? []) as Row[]} locked={locked} onChange={() => { rows.reload(); changed(); }} />
