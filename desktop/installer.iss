@@ -38,10 +38,11 @@ Source: "{#Stage}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs i
 [Dirs]
 ; Data lives outside the program folder so updates and uninstalls never touch it.
 Name: "{commonappdata}\Fieldtrace"; Permissions: users-modify
+Name: "{commonappdata}\Fieldtrace\backups"; Permissions: users-modify
 
 [Icons]
 Name: "{group}\Fieldtrace"; Filename: "{app}\fieldtrace.exe"; Parameters: """{app}\server\desktop\launcher.mjs"""; WorkingDir: "{app}"; IconFilename: "{app}\fieldtrace.ico"
-Name: "{group}\Fieldtrace backups"; Filename: "{commonappdata}\Fieldtrace\backups"; Flags: foldershortcut
+Name: "{group}\Fieldtrace backups"; Filename: "{commonappdata}\Fieldtrace\backups"
 Name: "{group}\Back up Fieldtrace now"; Filename: "{app}\fieldtrace.exe"; Parameters: """{app}\server\desktop\launcher.mjs"" --backup-now"; WorkingDir: "{app}"; IconFilename: "{app}\fieldtrace.ico"
 Name: "{autodesktop}\Fieldtrace"; Filename: "{app}\fieldtrace.exe"; Parameters: """{app}\server\desktop\launcher.mjs"""; WorkingDir: "{app}"; IconFilename: "{app}\fieldtrace.ico"; Tasks: desktopicon
 
