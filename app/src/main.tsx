@@ -5,6 +5,7 @@ import App from './App.tsx'
 import Connect from './pages/Connect.tsx'
 import { loadConfig } from './lib/config'
 import { initSupabase } from './lib/supabase'
+import { listenForInstall, listenForUpdates } from './lib/install'
 
 const root = createRoot(document.getElementById('root')!)
 
@@ -16,8 +17,9 @@ if (/[#&]type=(invite|recovery)/.test(location.hash)) {
 }
 
 // Keep the app on the device so it opens with no signal (built app only).
+listenForInstall()
 if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}) })
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').then(listenForUpdates).catch(() => {}) })
 }
 
 loadConfig().then((config) => {

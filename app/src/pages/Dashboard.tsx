@@ -9,6 +9,7 @@ import ManagerOverview from './ManagerOverview';
 import GettingStarted from './GettingStarted';
 
 import { CHANGE_LABEL, type ChangeType } from '../reports/types';
+import { InstallNudge } from './GetApp';
 interface PackChange { id: string; job_id: string; job_number: string; method_code: string; scope: string; change_type: ChangeType; change_reason: string; changed_at: string; changed_by_name: string | null; related_method: string | null }
 interface Queued { report_id: string; report_number: string; title: string; job_number: string; submitted_at: string; prepared_by: string | null; assigned: boolean }
 interface Expiring { company_id: string; member_id: string; kind: string; label: string; expires_on: string }
@@ -44,6 +45,7 @@ export default function Dashboard() {
   return (
     <section>
       <PageHeader title={`Good ${greeting()}`} sub={`${current!.company.name} · ${fmtDate(today())}`} />
+      <InstallNudge />
       {manager && <GettingStarted cid={cid} />}
       {manager && <ManagerOverview cid={cid} />}
       <div className="stats">

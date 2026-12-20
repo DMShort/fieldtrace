@@ -92,7 +92,7 @@ async def main():
 
         # Technician: own schedule only, list on a phone
         casey = await session(br, 'casey@demo.fieldtrace', 390, 844)
-        await casey.click('nav a[href="/schedule"]'); await casey.wait_for_selector('text=My schedule')
+        await casey.click('.appbar a[href="/schedule"]'); await casey.wait_for_selector('.pagehead >> text=My schedule')   # phone: bottom tabs
         await casey.wait_for_selector('text=Nothing booked in these dates', timeout=8000)
         check('phone: nothing this week says so', await casey.locator('text=Nothing booked in these dates').count() == 1)
         await casey.click('button[aria-label="Later"]'); await casey.wait_for_selector('.agenda')

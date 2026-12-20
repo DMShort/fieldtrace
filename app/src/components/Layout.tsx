@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { UpdateBanner } from '../pages/GetApp';
 import { MODULES } from '../lib/supabase';
 import { useSession } from '../lib/session';
 import { SyncChip } from './Offline';
@@ -9,8 +11,10 @@ export default function Layout() {
   const loc = useLocation();
   const sync = useSyncStatus();
   const needsSetup = hasRole('admin') && !current?.company.setup_completed_at && loc.pathname !== '/setup';
+  const [menu, setMenu] = useState(false);
+  useEffect(() => { setMenu(false); }, [loc.pathname]);
   return (
-    <div className="shell">
+    <div className={`shell${menu ? ' menu-open' : ''}`}>
       <header className="topbar">
         <div className="brand"><span className="mark">◆</span> Fieldtrace</div>
         {memberships.length > 1 ? (
@@ -44,8 +48,19 @@ export default function Layout() {
         {hasRole('admin') && <NavLink to="/import">Import from spreadsheets</NavLink>}
         {hasRole('admin') && <NavLink to="/licence">Licence</NavLink>}
         {isVendor && <><div className="navhead">DS Technical</div><NavLink to="/vendor">Vendor console</NavLink></>}
+        <div className="navhead">App</div>
+        <NavLink to="/get-app">Get the app</NavLink>
+      </nav>
+      {/* Phones: app-style tabs along the bottom; "More" opens the full menu. */}
+      <nav className="appbar" aria-label="Main">
+        <NavLink to="/" end><span className="ti">⌂</span>Home</NavLink>
+        <NavLink to="/jobs"><span className="ti">▤</span>Jobs</NavLink>
+        <NavLink to="/schedule"><span className="ti">▦</span>Schedule</NavLink>
+        {hasModule('timesheets') ? <NavLink to="/timesheets"><span className="ti">◷</span>Time</NavLink> : <NavLink to="/reports"><span className="ti">▧</span>Reports</NavLink>}
+        <button type="button" className={menu ? 'active' : ''} aria-expanded={menu} onClick={() => setMenu(!menu)}><span className="ti">☰</span>More</button>
       </nav>
       <main className="content">
+        <UpdateBanner />
         {needsSetup && <div className="banner">Finish setting up {current?.company.name}. <Link to="/setup">Start company setup →</Link></div>}
         {current?.company.is_demo && <div className="banner demo">Demo company: made-up data, reset regularly.</div>}
         <Outlet />

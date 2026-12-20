@@ -11,6 +11,7 @@ import Audit from './pages/Audit';
 import Setup from './pages/Setup';
 import Licence from './pages/Licence';
 import ImportPage from './import/ImportPage';
+import GetApp from './pages/GetApp';
 import { ModuleGate } from './pages/Placeholder';
 import Reports from './reports/Reports';
 import ReportPage from './reports/ReportPage';
@@ -82,6 +83,7 @@ function Routed() {
         {admin && <Route path="company" element={<Company />} />}
         {admin && <Route path="import" element={<ImportPage />} />}
         <Route path="schedule" element={<Schedule />} />
+        <Route path="get-app" element={<GetApp />} />
         {isVendor && <Route path="vendor" element={<Vendor />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

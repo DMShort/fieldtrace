@@ -1,16 +1,24 @@
 // Fieldtrace service worker: keeps the app itself on the device so it opens with no signal.
 // Data is handled by the app (src/lib/offline.ts), not here: API calls pass straight through.
+// The build (vite.config.ts) stamps a version and the list of every built file into this copy.
 const SHELL = 'ft-shell-v1';
-const CORE = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png'];
+const PRECACHE = [];
+const CORE = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
 
-// On install, save the app shell plus the built JS/CSS that index.html points at.
+// On install, save the app shell and every built file (3D view, PDFs and imports included),
+// reusing files the previous version already saved, so the installed app works with no signal.
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const c = await caches.open(SHELL);
     await c.addAll(CORE);
     const html = await (await c.match('/index.html')).text();
-    const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
-    await c.addAll(assets);
+    const linked = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
+    const old = (await caches.keys()).filter((k) => k.startsWith('ft-shell-') && k !== SHELL);
+    for (const url of [...new Set([...linked, ...PRECACHE])]) {
+      let hit = null;
+      for (const k of old) { hit = await (await caches.open(k)).match(url); if (hit) break; }
+      if (hit) await c.put(url, hit); else await c.add(url).catch(() => {});
+    }
     await self.skipWaiting();
   })());
 });

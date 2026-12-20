@@ -29,4 +29,5 @@ run pdf
 run rawdata
 run thickness_grid              # needs WebGL (SwiftShader) for the 3D view
 run import_data
+run app_install
 exit $fail

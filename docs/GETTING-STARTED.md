@@ -14,6 +14,11 @@ You'll get an invite email. Choose a password and you land on your dashboard. Ch
 
 Everything can be changed later.
 
+**Already keep this in Excel?** Admins can bring it all in at once from **Import from spreadsheets**: people,
+certificates, eye tests, clients and sites, VoCs, equipment (with the latest calibration) and consumables. Use your
+own spreadsheets (the columns are matched for you) or the templates provided. Every row is checked before anything
+is saved; records already in Fieldtrace are skipped, and the import is recorded in the audit trail.
+
 ## 2. Add certificates and eye tests
 
 Open **Technicians**, then each person, and add:
@@ -67,6 +72,8 @@ Open **Company**:
 
 - **Nothing is ever deleted.** Mistakes are voided with a reason, and every change is in the **Audit trail**.
   Admins can download everything, including the audit trail, from **Company → Export all data**.
+- **Install it as an app:** on phones, tablets and computers, open **Get the app** for a QR code and the steps.
+  No app store: it installs from the website, gets its own icon and opens full screen.
 - **Offline:** worksheets and the timesheet clock work without signal and sync when you're back online, keeping the
   time each change was made on the device.
 - **Your data is yours.** Fieldtrace stores it and never sends emails on your behalf. Clients only see what you
