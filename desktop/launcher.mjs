@@ -153,11 +153,14 @@ async function startDatabase() {
     warn(`postgres exited (${exited}); starting it with pg_ctl`);
     postgres = null;
     const ctlLog = join(P.logs, 'postgres-ctl.log');
-    try {
-      run(EXE('pg_ctl'), ['start', '-D', P.pgdata, '-l', ctlLog, '-o', pgArgs.slice(2).join(' '), '-w', '-t', '90']);
-    } catch (e) {
+    // No pipes: the database inherits pg_ctl's output handles and would keep a pipe open forever.
+    const ctlOut = openSync(join(P.logs, 'pg_ctl.log'), 'a');
+    const r = spawnSync(EXE('pg_ctl'), ['start', '-D', P.pgdata, '-l', ctlLog, '-o', pgArgs.slice(2).join(' '), '-w', '-t', '90'],
+      { windowsHide: true, stdio: ['ignore', ctlOut, ctlOut] });
+    closeSync(ctlOut);
+    if (r.status !== 0) {
       let tail = ''; try { tail = readFileSync(ctlLog, 'utf8').split('\n').slice(-15).join('\n'); } catch { /* no log */ }
-      throw new Error(`${e.message}\n${tail}`);
+      throw new Error(`pg_ctl could not start the database (${r.status ?? r.error?.message})\n${tail}`);
     }
   }
   const c = new pg.Client({ connectionString: dbUrl('postgres') });

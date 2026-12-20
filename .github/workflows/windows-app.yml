@@ -24,7 +24,7 @@ env:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -112,7 +112,8 @@ jobs:
           $data = "$env:RUNNER_TEMP\ftdata"
           foreach ($round in 1, 2) {
             $argList = @("`"$app\server\desktop\launcher.mjs`"", '--smoke', "`"$PWD\smoke.json`"", '--data-dir', "`"$data`"", '--public-key-file', "`"$PWD\test.pub`"", '--no-window')
-            $r = Start-Process "$app\fieldtrace.exe" -ArgumentList $argList -Wait -PassThru
+            $r = Start-Process "$app\fieldtrace.exe" -ArgumentList $argList -PassThru
+            if (-not $r.WaitForExit(240000)) { Get-Content "$data\logs\*.log" -Tail 20 -ErrorAction SilentlyContinue; throw "Smoke test round $round hung" }
             Get-Content "$data\logs\fieldtrace.log" -Tail 12
             if ($r.ExitCode -ne 0) { Get-Content "$data\logs\postgres.log" -Tail 30 -ErrorAction SilentlyContinue; Get-Content "$data\logs\server.log" -Tail 30 -ErrorAction SilentlyContinue; throw "Smoke test round $round failed ($($r.ExitCode))" }
           }
