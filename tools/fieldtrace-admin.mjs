@@ -13,12 +13,13 @@
 //             [--supabase-url https://x.supabase.co --service-key ... --app-url https://fieldtrace.yourco.com.au]
 //             (sends the admin invite; --app-url makes the link open your hosted app)
 //   verify-chain --db-url ... --company <uuid>   check the audit trail hash chain
-import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
-import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { generateKeys, issue, decode, verifyToken, MODULE_KEYS } from './licence-lib.mjs';
+import { generateKeys, issue, decode, verifyToken } from './licence-lib.mjs';
+import { migrate, checkLicence, provisionCompany } from './local-lib.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
@@ -87,61 +88,21 @@ const commands = {
   async migrate() {
     const client = await db();
     try {
-      const { rows } = await client.query(`select exists(select 1 from pg_namespace where nspname='auth') as has_auth`);
-      if (!rows[0].has_auth) {
-        console.log('• Plain PostgreSQL detected — installing Supabase compatibility layer');
-        await client.query(readFileSync(join(root, 'db/compat/auth_compat.sql'), 'utf8'));
-      }
-      await client.query(`create schema if not exists ft_meta;
-        create table if not exists ft_meta.applied_migrations (
-          name text primary key, checksum text not null, applied_at timestamptz not null default now())`);
-      const applied = new Map((await client.query('select name, checksum from ft_meta.applied_migrations')).rows.map((r) => [r.name, r.checksum]));
-      const dir = join(root, 'supabase/migrations');
-      const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
-      let n = 0;
-      for (const f of files) {
-        const sql = readFileSync(join(dir, f), 'utf8');
-        const sum = createHash('sha256').update(sql).digest('hex');
-        if (applied.has(f)) {
-          if (applied.get(f) !== sum) console.warn(`! ${f} has changed since it was applied — not re-run`);
-          continue;
-        }
-        process.stdout.write(`• ${f} … `);
-        await client.query('begin');
-        try {
-          await client.query(sql);
-          await client.query('insert into ft_meta.applied_migrations (name, checksum) values ($1,$2)', [f, sum]);
-          await client.query(`do $$ begin if to_regclass('public.deployment') is not null then
-            update public.deployment set schema_version = '${f.replace('.sql', '').replace(/'/g, '')}', updated_at = now(); end if; end $$`);
-          await client.query('commit');
-          console.log('done'); n++;
-        } catch (e) { await client.query('rollback'); console.log('FAILED'); throw e; }
-      }
+      const n = await migrate(client, root);
       console.log(n ? `✔ ${n} migration(s) applied` : '✔ Database already up to date');
     } finally { await client.end(); }
   },
 
   async provision() {
     const token = readKeyArg(need('licence'));
-    const res = verifyToken(token, publicKey());
-    if (!res.valid) die(res.reason);
-    const p = res.payload;
+    let p;
+    try { p = checkLicence(token, publicKey()); } catch (e) { die(e.message); }
     if (p.deployment === 'hosted' && !args['allow-hosted']) die('Hosted licences are provisioned on the DS Technical database (add --allow-hosted if that is what you are doing).');
     const client = await db();
     try {
-      await client.query('begin');
-      await client.query('update public.deployment set mode = $1, updated_at = now()', [p.deployment]);
-      const { rows } = await client.query('select ft.provision_company($1,$2,$3,$4,$5) as id',
-        [p.company, need('admin-email'), need('admin-name'), p.modules.filter((m) => MODULE_KEYS.includes(m)), p.valid_until]);
-      const company = rows[0].id;
-      await client.query(`select set_config('ft.change_reason', $1, true)`, [`Licence ${p.licence_id} installed`]);
-      // Seat limit from the licence (applying a new key in the app does the same).
-      await client.query('update public.company_modules set seats = $2 where company_id = $1', [company, p.seats ?? null]);
-      await client.query('insert into public.licences (company_id, licence_id, token, payload, valid_until) values ($1,$2,$3,$4,$5)',
-        [company, p.licence_id, token, p, p.valid_until]);
-      await client.query('commit');
+      const company = await provisionCompany(client, token, p, { adminEmail: need('admin-email'), adminName: need('admin-name') });
       console.log(`✔ Company "${p.company}" created (${company}), mode ${p.deployment}, ${p.seats ? `${p.seats} seats` : 'no seat limit'}`);
-    } catch (e) { await client.query('rollback'); throw e; } finally { await client.end(); }
+    } finally { await client.end(); }
 
     if (args['supabase-url'] && args['service-key']) {
       // --app-url: where the app is hosted, so the invite link opens the set-password page there.

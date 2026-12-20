@@ -8,7 +8,7 @@ import { Badge, Empty, ErrorNote, ExpiryBadge, Field, Modal, PageHeader, RoleChi
 import { AuthChip, type Auth } from './People';
 import ReportPermissions from './ReportPermissions';
 import { RecordFiles } from '../components/Attachments';
-import { inviteMessage, sendInvite } from '../lib/invite';
+import { inviteLinkLabel, inviteMessage, isLocalApp, sendInvite } from '../lib/invite';
 
 type Tab = 'quals' | 'vocs' | 'eyes' | 'holds';
 
@@ -284,18 +284,24 @@ function EditPerson({ m, onClose, onSaved }: { m: Member; onClose: () => void; o
 function InviteStatus({ m, canEdit, onChange }: { m: Member; canEdit: boolean; onChange: () => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; link?: string; bad?: boolean } | null>(null);
-  if (m.user_id) return null;
+  const local = isLocalApp();
+  // Windows app: a manager can give someone who has forgotten their password a new set-password link.
+  if (m.user_id && !(local && canEdit && m.active)) return null;
   async function go() {
     setBusy(true); setMsg(null);
-    try { const r = await sendInvite(m.id); setMsg({ text: inviteMessage(r, m.invite_email), link: r.dev_link }); onChange(); }
+    try { const r = await sendInvite(m.id, false, !!m.user_id); setMsg({ text: inviteMessage(r, m.invite_email), link: r.dev_link }); onChange(); }
     catch (e) { setMsg({ text: (e as Error).message, bad: true }); }
     setBusy(false);
   }
+  const label = local ? (busy ? 'Preparing…' : 'Set-password link') : busy ? 'Sending…' : m.invited_at ? 'Resend invite' : 'Send invite';
   return (
     <div className="card invite-status">
-      <p><strong>Not signed in yet.</strong> {m.invited_at ? <>Invite sent {fmtDate(m.invited_at)}{(m.invite_count ?? 0) > 1 && ` (${m.invite_count} times)`}.</> : 'No invite sent.'}
-        {canEdit && <> <button className="ghost small" disabled={busy} onClick={go}>{busy ? 'Sending…' : m.invited_at ? 'Resend invite' : 'Send invite'}</button></>}</p>
-      {msg && <p className={msg.bad ? 'warn small' : 'okline small'}>{msg.text}{msg.link && <> <a href={msg.link}>Local test: open the invite link</a></>}</p>}
+      {m.user_id
+        ? <p><strong>Forgotten password?</strong> Make a link that lets {m.full_name} choose a new one. It's recorded in the audit trail.
+            {' '}<button className="ghost small" disabled={busy} onClick={go}>{label}</button></p>
+        : <p><strong>Not signed in yet.</strong> {m.invited_at ? <>{local ? 'Link made' : 'Invite sent'} {fmtDate(m.invited_at)}{(m.invite_count ?? 0) > 1 && ` (${m.invite_count} times)`}.</> : local ? 'No set-password link made yet.' : 'No invite sent.'}
+            {canEdit && <> <button className="ghost small" disabled={busy} onClick={go}>{label}</button></>}</p>}
+      {msg && <p className={msg.bad ? 'warn small' : 'okline small'}>{msg.text}{msg.link && <> <a href={msg.link}>{inviteLinkLabel()}</a></>}</p>}
     </div>
   );
 }

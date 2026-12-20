@@ -27,5 +27,11 @@ loadConfig().then((config) => {
     return
   }
   initSupabase(config)
+  // Windows app: check in with the launcher so it knows this window is still open.
+  if (config.mode === 'local') {
+    const ping = () => { fetch(`${config.supabaseUrl}/local/v1/ping`, { method: 'POST', keepalive: true }).catch(() => {}) }
+    ping(); setInterval(ping, 30_000)
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) ping() })
+  }
   root.render(<StrictMode><App /></StrictMode>)
 })

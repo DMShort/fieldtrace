@@ -1,0 +1,140 @@
+# Builds the Fieldtrace Windows installer, installs it on a clean Windows
+# machine and runs the launcher's unattended smoke test twice (first run, then
+# a restart). Download the installer from the run's "Artifacts".
+# Tag a commit "v1.2.3" to also publish it as a GitHub release.
+name: Windows app
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - 'tools/dev-server.mjs'
+      - 'tools/local-lib.mjs'
+      - '.github/workflows/windows-app.yml'
+
+permissions:
+  contents: write
+
+env:
+  PG_VERSIONS: '16.11 16.10 16.9 16.8'   # first one EDB still serves is used
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Version
+        shell: pwsh
+        run: |
+          $v = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF_NAME.Substring(1) } else { "0.1.$env:GITHUB_RUN_NUMBER" }
+          "APP_VERSION=$v" >> $env:GITHUB_ENV
+          Write-Host "Version $v"
+
+      - name: Build the app
+        shell: pwsh
+        working-directory: app
+        run: |
+          npm ci
+          $env:LICENCE_PUBLIC_KEY = (Get-Content ..\licence-public-key.txt -Raw).Trim()
+          npm run build
+
+      - name: Stage files
+        shell: pwsh
+        run: |
+          $s = 'build\stage'
+          New-Item -ItemType Directory -Force "$s\server\tools", "$s\server\desktop", "$s\server\supabase", "$s\server\db", "$s\server\app" | Out-Null
+          Copy-Item tools\dev-server.mjs, tools\local-lib.mjs, tools\licence-lib.mjs, tools\package.json, tools\package-lock.json "$s\server\tools"
+          Push-Location "$s\server\tools"; npm ci --omit=dev; Remove-Item package-lock.json; Pop-Location
+          Copy-Item desktop\launcher.mjs, desktop\setup.html "$s\server\desktop"
+          Copy-Item -Recurse supabase\migrations "$s\server\supabase\migrations"
+          Copy-Item -Recurse db\compat "$s\server\db\compat"
+          Copy-Item -Recurse app\dist "$s\server\app\dist"
+          Copy-Item licence-public-key.txt "$s\server"
+          Copy-Item desktop\fieldtrace.ico $s
+
+      - name: Fieldtrace.exe (Node.js runtime, no console window)
+        shell: pwsh
+        run: |
+          $exe = 'build\stage\fieldtrace.exe'
+          Copy-Item (Get-Command node).Source $exe
+          New-Item -ItemType Directory -Force build\tools | Out-Null
+          Push-Location build\tools; npm init -y | Out-Null; npm i rcedit@4 | Out-Null; Pop-Location
+          $full = (Resolve-Path $exe).Path; $ico = (Resolve-Path desktop\fieldtrace.ico).Path
+          node -e "require('./build/tools/node_modules/rcedit')(process.argv[1], { icon: process.argv[2], 'version-string': { ProductName: 'Fieldtrace', FileDescription: 'Fieldtrace', CompanyName: 'DS Technical', OriginalFilename: 'fieldtrace.exe', InternalName: 'fieldtrace' }, 'product-version': process.argv[3] }).catch(e => { console.error(e); process.exit(1) })" $full $ico $env:APP_VERSION
+          node desktop\build\patch-exe.mjs $exe
+
+      - name: PostgreSQL binaries
+        shell: pwsh
+        run: |
+          $ok = $false
+          foreach ($v in $env:PG_VERSIONS.Split(' ')) {
+            $url = "https://get.enterprisedb.com/postgresql/postgresql-$v-1-windows-x64-binaries.zip"
+            try { Invoke-WebRequest $url -OutFile pg.zip -UseBasicParsing; Write-Host "Using PostgreSQL $v"; $ok = $true; break } catch { Write-Host "$v not available" }
+          }
+          if (-not $ok) { throw 'No PostgreSQL 16 binaries could be downloaded' }
+          Expand-Archive pg.zip -DestinationPath build\pg
+          $pg = 'build\pg\pgsql'
+          foreach ($d in 'pgAdmin 4', 'StackBuilder', 'doc', 'include', 'symbols') { Remove-Item -Recurse -Force "$pg\$d" -ErrorAction SilentlyContinue }
+          Move-Item $pg build\stage\pgsql
+          & build\stage\pgsql\bin\postgres.exe --version
+
+      - name: Installer
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+            if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+            $env:PATH += ';C:\Program Files (x86)\Inno Setup 6'
+          }
+          iscc /DAppVersion=$env:APP_VERSION desktop\installer.iss
+          Get-ChildItem build\out
+
+      - name: Install and smoke test
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem build\out\Fieldtrace-Setup-*.exe).FullName
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installer exit code $($p.ExitCode)" }
+          $app = "$env:ProgramFiles\Fieldtrace"
+          if (-not (Test-Path "$app\fieldtrace.exe")) { throw 'Not installed' }
+
+          # A throwaway signing key and a "local" licence for the test.
+          node -e "const l=require('fs');import('./tools/licence-lib.mjs').then(m=>{const k=m.generateKeys();l.writeFileSync('test.pub',k.publicRaw);const t=m.issue({licence_id:'FTL-TEST',company:'Smoke Test NDT',deployment:'local',modules:['reports','timesheets'],seats:3,valid_until:'2030-12-31',issued_at:'2026-01-01'},k.privatePem);l.writeFileSync('smoke.json',JSON.stringify({licence:t,name:'Smoke Admin',email:'admin@smoke.test',password:'smoke-test-pw'}))})"
+          $data = "$env:RUNNER_TEMP\ftdata"
+          foreach ($round in 1, 2) {
+            $argList = @("`"$app\server\desktop\launcher.mjs`"", '--smoke', "`"$PWD\smoke.json`"", '--data-dir', "`"$data`"", '--public-key-file', "`"$PWD\test.pub`"", '--no-window')
+            $r = Start-Process "$app\fieldtrace.exe" -ArgumentList $argList -Wait -PassThru
+            Get-Content "$data\logs\fieldtrace.log" -Tail 12
+            if ($r.ExitCode -ne 0) { Get-Content "$data\logs\postgres.log" -Tail 30 -ErrorAction SilentlyContinue; Get-Content "$data\logs\server.log" -Tail 30 -ErrorAction SilentlyContinue; throw "Smoke test round $round failed ($($r.ExitCode))" }
+          }
+          if (-not (Select-String -Path "$data\logs\fieldtrace.log" -Pattern 'refresh token survived a restart' -Quiet)) { throw 'Sign-in did not survive a restart' }
+          if (-not (Get-ChildItem "$data\backups\*.dump")) { throw 'No backup was made' }
+          Write-Host 'Smoke test passed'
+
+      - name: Logs (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fieldtrace-logs
+          path: ${{ runner.temp }}\ftdata\logs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fieldtrace-Setup-${{ env.APP_VERSION }}
+          path: build/out/Fieldtrace-Setup-*.exe
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem build\out\Fieldtrace-Setup-*.exe).FullName --title "Fieldtrace $env:APP_VERSION" --notes "Windows installer for Fieldtrace $env:APP_VERSION."

@@ -16,10 +16,11 @@
 //
 // NOT for internet-facing use. Listens on 127.0.0.1 only.
 import http from 'node:http';
-import { createHmac, randomBytes, scryptSync, timingSafeEqual, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync, existsSync, statSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, extname, resolve, dirname } from 'node:path';
 import pg from 'pg';
+import { hashPassword, checkPassword } from './local-lib.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : d; };
@@ -42,13 +43,6 @@ pg.types.setTypeParser(1082, (v) => v); // date stays 'YYYY-MM-DD'
 // ---------------------------------------------------------------------------
 // Passwords and tokens
 // ---------------------------------------------------------------------------
-const hashPassword = (pw) => { const salt = randomBytes(16); return `scrypt$${salt.toString('hex')}$${scryptSync(pw, salt, 32).toString('hex')}`; };
-const checkPassword = (pw, stored) => {
-  const [alg, salt, hash] = String(stored ?? '').split('$');
-  if (alg !== 'scrypt') return false;
-  const a = scryptSync(pw, Buffer.from(salt, 'hex'), 32); const b = Buffer.from(hash, 'hex');
-  return a.length === b.length && timingSafeEqual(a, b);
-};
 const b64u = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
 const signJwt = (claims) => { const h = b64u({ alg: 'HS256', typ: 'JWT' }); const p = b64u(claims); return `${h}.${p}.${createHmac('sha256', SECRET).update(`${h}.${p}`).digest('base64url')}`; };
 const verifyJwt = (tok) => {
@@ -57,13 +51,25 @@ const verifyJwt = (tok) => {
   const c = JSON.parse(Buffer.from(p, 'base64url').toString());
   return c.exp * 1000 > Date.now() ? c : null;
 };
-const refreshTokens = new Map();
+// Refresh tokens are kept (hashed) in the database so people stay signed in
+// when the server restarts — the Windows app stops it every time it closes.
 const TTL = 3600;
-function session(user) {
+const REFRESH_DAYS = 30;
+const tokenHash = (t) => createHash('sha256').update(String(t)).digest('hex');
+const refreshReady = pool.query(`create table if not exists auth.local_refresh_tokens (
+    token_hash text primary key, user_id uuid not null references auth.users(id) on delete cascade,
+    expires_at timestamptz not null)`).catch((e) => console.warn(`[auth] refresh token table: ${e.message}`));
+async function takeRefreshToken(t) {
+  await refreshReady;
+  const { rows } = await pool.query('delete from auth.local_refresh_tokens where token_hash = $1 returning user_id, expires_at > now() as live', [tokenHash(t)]);
+  return rows[0]?.live ? rows[0].user_id : null;
+}
+async function session(user) {
   const now = Math.floor(Date.now() / 1000);
   const access_token = signJwt({ sub: user.id, email: user.email, role: 'authenticated', aud: 'authenticated', iat: now, exp: now + TTL });
   const refresh_token = randomBytes(24).toString('hex');
-  refreshTokens.set(refresh_token, user.id);
+  await refreshReady;
+  await pool.query(`insert into auth.local_refresh_tokens (token_hash, user_id, expires_at) values ($1, $2, now() + make_interval(days => ${REFRESH_DAYS}))`, [tokenHash(refresh_token), user.id]);
   return { access_token, token_type: 'bearer', expires_in: TTL, expires_at: now + TTL, refresh_token, user: userJson(user) };
 }
 const userJson = (u) => ({ id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, app_metadata: { provider: 'email' }, user_metadata: {}, created_at: u.created_at });
@@ -95,12 +101,11 @@ async function auth(req, res, path, url) {
       if (!user || !checkPassword(body.password ?? '', user.encrypted_password)) return send(res, 400, { error: 'invalid_grant', error_description: 'Invalid login credentials', code: 'invalid_credentials', msg: 'Invalid login credentials' });
       await pool.query('update auth.users set last_sign_in_at = now() where id = $1', [user.id]);
     } else if (grant === 'refresh_token') {
-      const id = refreshTokens.get(body.refresh_token);
-      refreshTokens.delete(body.refresh_token);
+      const id = await takeRefreshToken(body.refresh_token);
       user = id && (await pool.query('select * from auth.users where id = $1', [id])).rows[0];
       if (!user) return send(res, 400, { error: 'invalid_grant', error_description: 'Invalid refresh token' });
     } else return send(res, 400, { error: 'unsupported_grant_type' });
-    return send(res, 200, session(user));
+    return send(res, 200, await session(user));
   }
   const claims = verifyJwt((req.headers.authorization ?? '').replace(/^Bearer /i, ''));
   if (path === '/invite' && req.method === 'POST') {
@@ -111,13 +116,13 @@ async function auth(req, res, path, url) {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return send(res, 422, { msg: 'Invalid email' });
     const existing = (await pool.query('select * from auth.users where lower(email) = $1', [email])).rows[0];
     const user = existing ?? (await pool.query('insert into auth.users (email, encrypted_password) values ($1, $2) returning *', [email, hashPassword(randomBytes(24).toString('hex'))])).rows[0];
-    console.log(`[auth] invite link for ${email}: ${linkFor(user, body.redirect_to ?? url.searchParams.get('redirect_to'), 'invite')}`);
+    console.log(`[auth] invite link for ${email}: ${await linkFor(user, body.redirect_to ?? url.searchParams.get('redirect_to'), 'invite')}`);
     return send(res, 200, { id: user.id, email });
   }
   if (path === '/recover') {
     // Local: no email — the reset link is printed here instead.
     const { rows } = await pool.query('select * from auth.users where lower(email) = lower($1)', [body.email]);
-    if (rows[0]) console.log(`[auth] password reset link for ${rows[0].email}: ${linkFor(rows[0], url.searchParams.get('redirect_to'), 'recovery')}`);
+    if (rows[0]) console.log(`[auth] password reset link for ${rows[0].email}: ${await linkFor(rows[0], url.searchParams.get('redirect_to'), 'recovery')}`);
     return send(res, 200, {});
   }
   if (path === '/user' && req.method === 'PUT') {
@@ -140,8 +145,8 @@ async function auth(req, res, path, url) {
 }
 
 // A sign-in link like the ones Supabase emails (implicit flow: tokens in the URL hash).
-function linkFor(user, redirectTo, type) {
-  const s = session(user);
+async function linkFor(user, redirectTo, type) {
+  const s = await session(user);
   const base = redirectTo || `http://127.0.0.1:${PORT}/set-password`;
   return `${base}#access_token=${s.access_token}&refresh_token=${s.refresh_token}&expires_in=${s.expires_in}&expires_at=${s.expires_at}&token_type=bearer&type=${type}`;
 }
@@ -155,14 +160,27 @@ async function functions(req, res, path) {
   if (!verifyJwt((req.headers.authorization ?? '').replace(/^Bearer /i, ''))) return send(res, 401, { error: 'Sign in first.' });
   const body = await readBody(req);
   let email;
+  if (body.reset) {
+    // Windows app: a manager issues a set-password link for someone already signed up.
+    try {
+      await withRole(req, async (c) => { email = (await c.query('select public.local_password_link($1) as e', [body.member_id])).rows[0].e; });
+    } catch (e) { return send(res, 403, { error: e.message }); }
+    const user = (await pool.query('select * from auth.users where lower(email) = lower($1)', [email])).rows[0];
+    return send(res, 200, { status: 'reset', dev_link: await linkFor(user, body.redirect_to, 'recovery') });
+  }
   const fn = body.vendor ? 'public.vendor_mark_invited' : 'public.mark_invited';
   try {
     await withRole(req, async (c) => { email = (await c.query(`select ${fn}($1) as e`, [body.member_id])).rows[0].e; });
   } catch (e) { return send(res, 403, { error: e.message }); }
   const existing = (await pool.query('select * from auth.users where lower(email) = lower($1)', [email])).rows[0];
-  if (existing) return send(res, 200, { status: 'exists' });
+  if (existing) {
+    // Windows app: there is no email, so a manager hands out a set-password link instead.
+    const local = (await pool.query('select mode from public.deployment')).rows[0]?.mode === 'local';
+    if (!local) return send(res, 200, { status: 'exists' });
+    return send(res, 200, { status: 'exists', dev_link: await linkFor(existing, body.redirect_to, 'recovery') });
+  }
   const { rows } = await pool.query('insert into auth.users (email, encrypted_password) values (lower($1), $2) returning *', [email, hashPassword(randomBytes(24).toString('hex'))]);
-  const link = linkFor(rows[0], body.redirect_to, 'invite');
+  const link = await linkFor(rows[0], body.redirect_to, 'invite');
   console.log(`[auth] invite link for ${email}: ${link}`);
   return send(res, 200, { status: 'sent', dev_link: link });
 }
@@ -423,6 +441,7 @@ async function addUser(email, password) {
   await pool.end();
 }
 
+let lastPing = 0;
 if (argv.includes('add-user')) {
   const i = argv.indexOf('add-user');
   await addUser(argv[i + 1], argv[i + 2]);
@@ -431,6 +450,9 @@ if (argv.includes('add-user')) {
     const url = new URL(req.url, `http://localhost:${PORT}`);
     if (req.method === 'OPTIONS') return send(res, 204);
     try {
+      // The Windows app window checks in so the launcher knows when it has been closed.
+      if (url.pathname === '/local/v1/ping') { lastPing = Date.now(); return send(res, 204); }
+      if (url.pathname === '/local/v1/status') return send(res, 200, { lastPing, now: Date.now() });
       if (url.pathname.startsWith('/auth/v1')) return await auth(req, res, url.pathname.slice(8), url);
       if (url.pathname.startsWith('/rest/v1')) return await withRole(req, (c) => rest(req, res, url.pathname.slice(8), url, c));
       if (url.pathname.startsWith('/storage/v1')) return await storage(req, res, url.pathname.slice(11));

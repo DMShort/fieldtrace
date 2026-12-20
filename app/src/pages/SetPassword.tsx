@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { supabase, getConfig } from '../lib/supabase';
 import { useSession } from '../lib/session';
 
 /** Arrived from an invite or password-reset email: choose a password. */
@@ -22,7 +22,7 @@ export default function SetPassword() {
     location.replace('/');
   }
   if (!session) return (
-    <div className="signin"><div className="card"><p>This link has expired or was already used. Ask your administrator to send a new invite, or use “Forgot password?” on the sign-in page.</p>
+    <div className="signin"><div className="card"><p>This link has expired or was already used. Ask your administrator for a new link{getConfig().mode === 'local' ? '' : ', or use “Forgot password?” on the sign-in page'}.</p>
       <a className="btn" href="/">Go to sign in</a></div></div>
   );
   return (

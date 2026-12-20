@@ -90,3 +90,7 @@ echo "── seats"
 fresh ft_test_seats
 psql "$BASE/ft_test_seats" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql > /dev/null
 psql "$BASE/ft_test_seats" -X -q -f supabase/tests/seats.sql 2>&1 | grep -v '^$'
+echo "── local links"
+fresh ft_test_local
+psql "$BASE/ft_test_local" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql > /dev/null
+psql "$BASE/ft_test_local" -X -q -f supabase/tests/local_links.sql 2>&1 | grep -v '^$'

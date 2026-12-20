@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up Fieldtrace</title>
+<style>
+  :root { --ink:#1b2430; --muted:#5c6b7a; --line:#d7dee6; --brand:#0f6cbd; --bad:#b42318; --bg:#f4f6f9; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 "Segoe UI", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:560px; margin:40px auto; padding:0 16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:28px; }
+  h1 { font-size:22px; margin:0 0 4px; } .mark { color:var(--brand); }
+  p.muted { color:var(--muted); margin:0 0 20px; }
+  label { display:block; font-weight:600; margin:14px 0 4px; }
+  .hint { font-weight:400; color:var(--muted); font-size:13px; }
+  input, textarea { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+  textarea { height:90px; font-family:Consolas, monospace; font-size:12px; }
+  button { margin-top:22px; width:100%; padding:11px; border:0; border-radius:6px; background:var(--brand); color:#fff; font-family:inherit; font-size:15px; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:default; }
+  .err { color:var(--bad); margin-top:14px; } .ok { color:#067647; margin-top:14px; }
+  h2 { font-size:15px; margin:24px 0 0; padding-top:16px; border-top:1px solid var(--line); }
+</style>
+</head>
+<body>
+<main>
+  <form class="card" id="f">
+    <h1><span class="mark">◆</span> Set up Fieldtrace</h1>
+    <p class="muted">This runs once. Your records are kept in a database on this PC only.</p>
+
+    <label for="licence">Licence key <span class="hint">— from DS Technical</span></label>
+    <textarea id="licence" required placeholder="Paste the whole key here"></textarea>
+
+    <h2>Your administrator sign-in</h2>
+    <label for="name">Your full name</label>
+    <input id="name" required autocomplete="name">
+    <label for="email">Email <span class="hint">— what you'll sign in with</span></label>
+    <input id="email" type="email" required autocomplete="username">
+    <label for="pw">Password <span class="hint">— at least 8 characters</span></label>
+    <input id="pw" type="password" required minlength="8" autocomplete="new-password">
+    <label for="pw2">Password again</label>
+    <input id="pw2" type="password" required minlength="8" autocomplete="new-password">
+
+    <h2>Backups</h2>
+    <label for="backup">Backup folder <span class="hint">— a backup is saved here each day. A USB drive, network drive or synced folder is safest.</span></label>
+    <input id="backup" value="{{BACKUP_DIR}}">
+
+    <button id="go">Set up Fieldtrace</button>
+    <p id="msg" role="status"></p>
+  </form>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+$('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = $('msg'); msg.className = ''; msg.textContent = '';
+  if ($('pw').value !== $('pw2').value) { msg.className = 'err'; msg.textContent = 'The two passwords don\u2019t match.'; return; }
+  $('go').disabled = true; $('go').textContent = 'Setting up\u2026';
+  try {
+    const r = await fetch('/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      licence: $('licence').value, name: $('name').value, email: $('email').value, password: $('pw').value, backupDir: $('backup').value }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'Setup failed');
+    msg.className = 'ok'; msg.textContent = `${j.company} is set up. Starting Fieldtrace\u2026`;
+    for (let i = 0; i < 120; i++) {
+      await new Promise((ok) => setTimeout(ok, 500));
+      try { if ((await fetch('/auth/v1/health', { cache: 'no-store' })).ok) { location.href = '/'; return; } } catch { /* starting */ }
+    }
+    msg.className = 'err'; msg.textContent = 'Fieldtrace is taking a while to start. Close this window and open Fieldtrace again.';
+  } catch (err) {
+    msg.className = 'err'; msg.textContent = err.message;
+    $('go').disabled = false; $('go').textContent = 'Set up Fieldtrace';
+  }
+});
+</script>
+</body>
+</html>

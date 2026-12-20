@@ -5,7 +5,7 @@ import { useSession } from '../lib/session';
 import { useLoad, friendlyError, ROLE_LABELS, type Member } from '../lib/data';
 import { Badge, Empty, ErrorNote, Field, Modal, PageHeader, RoleChips } from '../components/ui';
 import { ReviewLevelSetting } from './ReportPermissions';
-import { inviteMessage, sendInvite } from '../lib/invite';
+import { inviteLinkLabel, inviteMessage, isLocalApp, sendInvite } from '../lib/invite';
 
 export interface Auth {
   member_id: string; full_name: string; method_code: string; level: number;
@@ -57,7 +57,7 @@ export default function People() {
           </Link>
         ))}
       </div>
-      {notice && <p className="okline invite-notice">{notice.msg}{notice.link && <> <a href={notice.link} className="small">Local test: open the invite link</a></>}</p>}
+      {notice && <p className="okline invite-notice">{notice.msg}{notice.link && <> <a href={notice.link} className="small">{inviteLinkLabel()}</a></>}</p>}
       {adding && <AddPerson companyId={cid} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); members.reload(); }} onInvited={(msg, link) => setNotice({ msg, link })} />}
     </section>
   );
@@ -99,7 +99,7 @@ export function AddPerson({ companyId, onClose, onSaved, onInvited }: { companyI
         </div>
       </Field>
       <label className="check"><input type="checkbox" checked={f.is_technician} onChange={(e) => setF({ ...f, is_technician: e.target.checked })} /> Does inspection work (has qualifications)</label>
-      <label className="check"><input type="checkbox" checked={invite} onChange={(e) => setInvite(e.target.checked)} /> Email them an invite to set a password</label>
+      <label className="check"><input type="checkbox" checked={invite} onChange={(e) => setInvite(e.target.checked)} /> {isLocalApp() ? 'Make a link for them to set a password' : 'Email them an invite to set a password'}</label>
       <ErrorNote msg={err} />
     </Modal>
   );
