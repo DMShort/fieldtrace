@@ -28,7 +28,7 @@ update public.equipment_verifications set created_at = now() - interval '2 days'
 select set_config('ft.workflow', '', false) \g /dev/null
 set role authenticated;
 :as_casey \g /dev/null
-select test.fails('old checks can''t be edited, only voided', format($$update public.equipment_verifications set points = '[{"label":"Lift","reference":4.5,"measured":4.0,"unit":"kg","mode":"at_least"}]' where id = %L$$, :'lift'), 'can''t be changed');
+select test.fails('old checks can''t be edited, only voided', format($$update public.equipment_verifications set points = '[{"label":"Lift","reference":4.5,"measured":4.0,"unit":"kg","mode":"at_least"}]' where id = %L$$, :'lift'), 'within an hour');
 
 -- Budgets
 :as_casey \g /dev/null

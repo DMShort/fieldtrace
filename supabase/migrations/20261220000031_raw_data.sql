@@ -115,7 +115,7 @@ begin
     if tg_op = 'INSERT' then new.checked_by := coalesce(new.checked_by, ft.my_member_id(new.company_id));
     elsif coalesce(current_setting('ft.workflow', true), '') <> 'on' and (new.points is distinct from old.points or new.equipment_id <> old.equipment_id or new.checked_at <> old.checked_at)
           and old.created_at < now() - interval '1 hour' then
-      raise exception 'A verification record can''t be changed after the day it was made. Void it with a reason and record it again.';
+      raise exception 'A verification record can only be corrected within an hour of recording it. After that, void it with a reason and record it again.';
     end if;
   elsif tg_table_name = 'uncertainty_budgets' then
     if exists (select 1 from jsonb_array_elements(new.components) c where (c ->> 'source') is null or jsonb_typeof(c -> 'value') <> 'number'
@@ -224,18 +224,19 @@ end $$;
 -- Latest verification of each instrument on a worksheet, against the worksheet's date (for the worksheet panel).
 create or replace function public.worksheet_verification_status(p_ws uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
-declare w record; v_day date;
+declare w record; v_day date; v_tz text;
 begin
   select * into w from public.worksheets where id = p_ws;
   if w is null or not ft.is_member(w.company_id) or not ft.has_module(w.company_id, 'raw_data') then raise exception 'Not allowed.'; end if;
-  v_day := coalesce((w.content ->> 'test_date')::date, (w.created_at at time zone 'Australia/Perth')::date);
+  select coalesce(timezone, 'Australia/Perth') into v_tz from public.companies where id = w.company_id;
+  v_day := coalesce((w.content ->> 'test_date')::date, (w.created_at at time zone v_tz)::date);
   return (select coalesce(jsonb_agg(jsonb_build_object(
       'equipment_id', e.id, 'name', concat_ws(' ', e.category, e.make, e.model) || coalesce(' s/n ' || e.serial_no, ''),
       'linked', (select coalesce(jsonb_agg(jsonb_build_object('id', v.id, 'stage', wv.stage, 'passed', v.passed, 'checked_at', v.checked_at)), '[]')
                    from public.worksheet_verifications wv join public.equipment_verifications v on v.id = wv.verification_id
                   where wv.worksheet_id = p_ws and wv.voided_at is null and v.voided_at is null and v.equipment_id = e.id),
       'same_day', (select jsonb_build_object('id', v.id, 'passed', v.passed, 'checked_at', v.checked_at) from public.equipment_verifications v
-                    where v.equipment_id = e.id and v.voided_at is null and (v.checked_at at time zone 'Australia/Perth')::date = v_day order by v.checked_at desc limit 1))
+                    where v.equipment_id = e.id and v.voided_at is null and (v.checked_at at time zone v_tz)::date = v_day order by v.checked_at desc limit 1))
       order by e.category), '[]')
     from public.worksheet_equipment we join public.equipment e on e.id = we.equipment_id
    where we.worksheet_id = p_ws and we.voided_at is null);

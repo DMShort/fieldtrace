@@ -118,7 +118,7 @@ async def main():
         # Phone
         m = await (await br.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True)).new_page()
         await m.goto(url); await m.wait_for_selector('.paper'); await m.wait_for_timeout(600)
-        check('client page usable on a phone', 'Print / Save as PDF' in await m.inner_text('.paper-tools'))
+        check('client page usable on a phone', 'Download PDF' in await m.inner_text('.paper-tools'))
 
         # Withdraw
         sam.once('dialog', lambda d: asyncio.ensure_future(d.accept('Sent to the wrong person')))

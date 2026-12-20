@@ -83,7 +83,8 @@ async def main():
         check('“only not exported” now empty', True)
 
         # MYOB
-        check('settings fold away once filled in, summary shows them', await alex.locator('details.acct-settings[open]').count() == 0
+        await alex.reload(); await alex.click('text=Export to accounts'); await alex.wait_for_selector('text=Export invoices')
+        check('settings start folded once filled in, summary shows them', await alex.locator('details.acct-settings[open]').count() == 0
               and 'sales account 210' in await alex.inner_text('.acct-settings summary'))
         await alex.click('.acct-settings summary')
         await alex.select_option('.acct-settings select', 'myob')

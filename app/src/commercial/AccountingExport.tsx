@@ -81,6 +81,8 @@ export default function AccountingExport({ cid }: { cid: string }) {
 function Settings({ cid, c, s, onSaved }: { cid: string; c: Co; s: AcctSettings; onSaved: () => void }) {
   const { hasRole } = useSession();
   const admin = hasRole('admin');
+  // Open at first only while nothing's set; after that it stays as the user leaves it (so "Saved" stays in view).
+  const [open, setOpen] = useState(admin && !c.acct_sales_account);
   const [f, setF] = useState({ format: c.acct_format, account: c.acct_sales_account ?? '', gst: c.acct_tax_gst ?? '', free: c.acct_tax_free ?? '' });
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
@@ -91,7 +93,7 @@ function Settings({ cid, c, s, onSaved }: { cid: string; c: Co; s: AcctSettings;
     if (error) setErr(friendlyError(error.message)); else { setOk(true); setTimeout(() => setOk(false), 2000); onSaved(); }
   }
   return (
-    <details className="card acct-settings" open={admin && !c.acct_sales_account}>
+    <details className="card acct-settings" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
       <summary><h3>Your accounts</h3> <span className="muted small">{s.format === 'xero' ? 'Xero' : 'MYOB AccountRight'} · sales account {s.account} · {s.taxGst} / {s.taxFree}</span></summary>
       <p className="muted small">{admin ? 'Match these to your accounting file, or the import will stop on the first line. Leave a box empty to use the usual default.'
         : 'An admin sets these to match your accounting file.'}</p>

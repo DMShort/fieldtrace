@@ -62,9 +62,10 @@ async def main():
 
         # Roster + leave for Jordan
         await sam.click('.sg-name:has-text("Jordan Lee")'); await sam.wait_for_selector('.modal >> text=roster and leave')
+        mon = await sam.evaluate("(() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toLocaleDateString('en-CA'); })()")
+        await sam.locator('.modal label:has-text("First day on") input').fill(mon)   # roster from this Monday: 5 on, then 5 R&R inside the 2 weeks shown
         await sam.click('.modal button:has-text("Set roster")'); await sam.wait_for_selector('.modal li:has-text("5/5 5/5 4/4")')
         lf = sam.locator('.modal input[type=date]')
-        mon = await sam.evaluate("(() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toLocaleDateString('en-CA'); })()")
         await lf.nth(1).fill(mon); await lf.nth(2).fill(mon)
         await sam.click('.modal button:has-text("Add leave")'); await sam.wait_for_selector('.modal li:has-text("Annual leave")')
         await sam.click('.modal button[aria-label="Close"], .modal .close') if await sam.locator('.modal button[aria-label="Close"]').count() else await sam.keyboard.press('Escape')
