@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useSession } from '../lib/session';
 import { SendButton, SendHistory } from '../sharing/SendToClient';
+import { PdfButton } from '../pdf/PdfButton';
 import { supabase } from '../lib/supabase';
 import { useLoad } from '../lib/data';
 import { fmtDate } from '../lib/format';
@@ -99,7 +100,8 @@ export default function CommercialPrint() {
         <span className="muted small">{isQuote ? 'Quote as sent' : 'As issued'}</span>
         <span className="tools-right">
           {canSend && <SendButton kind={isQuote ? 'quote' : 'invoice'} id={isQuote ? issueId! : id!} defaultTo={s.client?.billing_email ?? null} onDone={() => setSent(sent + 1)} />}
-          <button onClick={() => { const t = document.title; document.title = name; window.print(); document.title = t; }}>Print / Save as PDF</button></span>
+          <PdfButton doc={s} fileName={name} primary />
+          <button className="ghost" onClick={() => { const t = document.title; document.title = name; window.print(); document.title = t; }}>Print</button></span>
       </div>
       {canSend && <SendHistory kind={isQuote ? 'quote' : 'invoice'} id={isQuote ? issueId! : id!} refresh={sent} />}
       <CommercialPaper s={s} />

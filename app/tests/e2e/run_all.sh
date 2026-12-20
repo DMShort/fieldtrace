@@ -25,4 +25,5 @@ run branding
 run sharing
 run schedule
 run accounting
+run pdf
 exit $fail

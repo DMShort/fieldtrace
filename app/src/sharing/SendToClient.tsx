@@ -36,7 +36,7 @@ export function SendButton({ kind, id, defaultTo, onDone }: { kind: DocKind; id:
   const [open, setOpen] = useState(false);
   const allowed = useClientLinks();
   if (allowed === undefined) return null;
-  if (!allowed) return <span className="muted small" title="Turned off in Company → Sharing with clients">Client links off — attach the PDF to your email</span>;
+  if (!allowed) return <span className="muted small" title="Turned off in Company → Sharing with clients">Client links off — use Download PDF and attach it to your email</span>;
   return <>
     <button className="ghost" onClick={() => setOpen(true)}>Send to client…</button>
     {open && <SendModal kind={kind} id={id} defaultTo={defaultTo} onClose={() => { setOpen(false); onDone?.(); }} />}

@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useSession } from '../lib/session';
 import { SendButton, SendHistory } from '../sharing/SendToClient';
+import { PdfButton } from '../pdf/PdfButton';
 import { supabase } from '../lib/supabase';
 import { useLoad } from '../lib/data';
 import { Accreditation, BrandName, DocFooter, brandStyle } from '../components/Brand';
@@ -35,7 +36,8 @@ export default function ClientReport() {
         <span className="muted small">Client copy · Rev {s.revision} as issued {fmtDate(i.issued_at)}</span>
         <span className="tools-right">
           {canSend && <SendButton kind="report" id={i.id} defaultTo={to} onDone={() => setSent(sent + 1)} />}
-          <button onClick={() => { const t = document.title; document.title = name; window.print(); document.title = t; }}>Print / Save as PDF</button></span>
+          <PdfButton report={s} fileName={name} primary />
+          <button className="ghost" onClick={() => { const t = document.title; document.title = name; window.print(); document.title = t; }}>Print</button></span>
       </div>
       {canSend && <SendHistory kind="report" id={i.id} refresh={sent} />}
       <ReportPaper s={s} />

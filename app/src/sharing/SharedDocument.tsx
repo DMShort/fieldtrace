@@ -9,6 +9,7 @@ import { CommercialPaper } from '../commercial/Paper';
 import type { Snapshot } from '../reports/types';
 import type { DocSnapshot } from '../commercial/common';
 import '../reports/client-report.css';
+import { PdfButton } from '../pdf/PdfButton';
 
 interface Shared { kind: 'report' | 'quote' | 'invoice'; snapshot: Snapshot & DocSnapshot; content_hash: string; verified: boolean; issued_at: string; revision?: number;
   newer_revision: number | null; voided: boolean; paid?: boolean; credited?: boolean; expires_at: string }
@@ -47,7 +48,9 @@ export default function SharedDocument() {
           <span className="shared-from"><b>{s.company.name}</b> · {what}</span>
           <span className={`small ${doc.verified ? 'ok-text' : 'bad-text'}`} title={`SHA-256 ${doc.content_hash}`}>
             {doc.verified ? `✓ Unchanged since issue on ${fmtDate(doc.issued_at)}` : '⚠ This copy does not match its fingerprint — contact the sender'}</span>
-          <button onClick={() => { const t = document.title; document.title = name; window.print(); document.title = t; }}>Print / Save as PDF</button>
+          <span className="tools-right">
+            {doc.kind === 'report' ? <PdfButton report={s} fileName={name} primary /> : <PdfButton doc={s} fileName={name} primary />}
+            <button className="ghost" onClick={() => { const t = document.title; document.title = name; window.print(); document.title = t; }}>Print</button></span>
         </div>
         {(doc.voided || doc.newer_revision !== null || doc.credited || doc.paid) && (
           <div className={`shared-note no-print ${doc.voided || doc.newer_revision !== null || doc.credited ? 'warn' : 'ok'}`}>
