@@ -154,25 +154,20 @@ tamper with it:
 - For NATA-accredited customers, say in the sales material that hosted gives
   the strongest independence of records.
 
-## Local Windows app — design
+## Local Windows app
 
-- **Shell:** Tauri (Rust, small installer, uses the WebView2 that ships with
-  Windows 10/11). Signed installer (`.msi`) with auto-update.
-- **Database:** real PostgreSQL (portable Windows binaries) started by the
-  app on a private localhost port, data in
-  `%ProgramData%\Fieldtrace\data`. Same migrations — no second database
-  engine to keep in step.
-- **API:** PostgREST (one Windows binary) so the app talks to it exactly as it
-  talks to Supabase.
-- **Sign-in:** a small built-in auth service (in the Tauri Rust side) with
-  local users and passwords (Argon2), issuing the same kind of token Supabase
-  does, so `auth.uid()` and every security rule work unchanged.
-- **Backups:** scheduled `pg_dump` to a chosen folder + "Back up now"; restore
-  from the app.
-- **Moving to hosted/self-hosted later:** export → import into a Supabase
-  project.
-- **Not included:** phones/tablets in the field (it's one PC). Customers who
-  need field capture choose hosted or self-hosted.
+Built in Dec 2026. See `desktop/README.md` for how it works, how to build and
+test it, backups and restore. In short:
+
+- One installer (Inno Setup) built by GitHub Actions (`.github/workflows/windows-app.yml`),
+  which also installs it on a clean Windows machine and runs a smoke test.
+- PostgreSQL 16 portable binaries plus the same local server and migrations the
+  tests use. There is no second database engine and no separate sign-in code.
+- The app opens in an Edge app-mode window. Data is in `C:\ProgramData\Fieldtrace`,
+  with a daily backup to a folder the customer chooses.
+- The licence key's deployment must be `local`. It is pasted on the first-run setup page.
+- Changed from the original Tauri + PostgREST design: reusing the tested local
+  server meant far less new code, and nothing extra to keep in step.
 
 ## Self-hosted — customer setup (summary)
 

@@ -1,35 +1,72 @@
-# Fieldtrace Desktop (Windows, local only)
+# Fieldtrace for Windows (local only)
 
-**Status: designed, not built yet.** Planned after the Reports module, so it
-wraps finished screens. Design summary is in `docs/DEPLOYMENT.md`.
+**Status: built (Dec 2026).** GitHub Actions builds the installer on every
+change to the launcher or local server, installs it on a clean Windows machine
+and runs an unattended test twice (first run, then a restart). Download the
+installer from the run's **Artifacts** (Actions → Windows app → latest run).
+Tag a commit `v1.2.3` to publish it as a GitHub release.
 
-## What it is
+## What the customer gets
 
-One installer (`Fieldtrace-Setup.msi`) that runs Fieldtrace on a single
-Windows 10/11 PC with no internet needed (except to activate updates).
+One installer, `Fieldtrace-Setup-<version>.exe` (about 47 MB), for Windows 10/11
+(64-bit). It installs to `C:\Program Files\Fieldtrace` and keeps all records in
+`C:\ProgramData\Fieldtrace`, which updates and uninstalling never touch.
 
-## Pieces
+Start menu: **Fieldtrace**, **Fieldtrace backups** (opens the folder),
+**Back up Fieldtrace now**. Optional desktop icon.
 
-| Piece | Choice | Why |
-|---|---|---|
-| Window/shell | Tauri 2 (Rust + WebView2) | ~10 MB shell, native installer and auto-update, you already have Rust installed |
-| Database | PostgreSQL 16 portable binaries, started by the app on `127.0.0.1:<random port>` | Exactly the same migrations, audit trail and rules as hosted — no second engine |
-| API | PostgREST Windows binary | The app talks to it the same way it talks to Supabase |
-| Sign-in | Small auth service inside the Tauri (Rust) side: local users, Argon2id passwords, issues JWTs signed with a per-install secret | `auth.uid()` and every security rule work unchanged |
-| Schema install | `db/compat/auth_compat.sql` then `supabase/migrations/*` (same runner logic as `tools/fieldtrace-admin.mjs migrate`) | Proven on plain Postgres by `supabase/tests/run.sh` |
-| Files | `%ProgramData%\Fieldtrace\files` behind the app's storage interface | Photos, cert scans, issued PDFs |
-| Backups | Scheduled `pg_dump` + files to a chosen folder; restore from the app | Customer's data, customer's backups |
-| Licence | Same signed key as self-hosted, deployment `local` | Same checks |
+## How it works
 
-## Start-up sequence
+| Piece | What it is |
+|---|---|
+| `fieldtrace.exe` | The Node.js runtime with the Fieldtrace icon, set to open no console window (`build/patch-exe.mjs`) |
+| `desktop/launcher.mjs` | Starts everything, opens the window, backs up and stops everything when the window closes |
+| Database | PostgreSQL 16 (EDB's Windows binaries), on `127.0.0.1` only, random port, random password |
+| Server | `tools/dev-server.mjs`: the same local server the tests run on. Sign-in, REST, files and the app pages on `http://127.0.0.1:54380` |
+| Window | Microsoft Edge in app mode with its own profile, so it looks like a normal program window |
+| Schema | The same migrations as hosted (`tools/local-lib.mjs` → `migrate`) |
 
-1. Tauri starts → checks `%ProgramData%\Fieldtrace\data`; first run: `initdb`, random passwords, JWT secret stored with Windows DPAPI.
-2. Starts Postgres (local socket/127.0.0.1 only, never the network) → applies any new migrations.
-3. Starts PostgREST + auth service on random localhost ports.
-4. Loads the app with an in-memory `config.json` (`mode: "local"`).
-5. First run: create the admin user → paste licence key → setup wizard.
+**First run:** creates the database and installs the schema, then shows a
+setup page with fields for the licence key (deployment must be `local`), the
+first admin's name, email and password, and the backup folder.
+
+**Every start:** applies any new migrations, taking a backup first. So updating
+means installing the new version over the old one.
+
+**Closing:** when the window has gone (the Edge process ends, or the app stops
+checking in for 5 minutes), the launcher takes the day's backup and stops the
+server and database.
+
+**Backups:** one database dump per day plus a copy of the files folder. The
+newest 14 are kept. Choose a USB, network or synced folder at setup;
+`settings.json` holds it. Restore (with Fieldtrace closed):
+
+```
+"C:\Program Files\Fieldtrace\fieldtrace.exe" "C:\Program Files\Fieldtrace\server\desktop\launcher.mjs" --restore "D:\Backups\fieldtrace-20270102-1700.dump"
+```
+
+A safety backup is taken before anything is replaced.
+
+**No email:** the Windows app sends nothing. Adding a person gives the manager
+a set-password link to open on the PC with that person. "Forgotten password?"
+on a person's page makes a new link. Only managers can make links, and only
+admins can make them for admins. Each one is recorded in the audit trail
+(migration 33).
+
+**Logs:** `C:\ProgramData\Fieldtrace\logs`, containing `fieldtrace.log`,
+`server.log` and `postgres.log`.
 
 ## Limits to tell customers
 
 - One PC. For several PCs or phones in the field, choose self-hosted or hosted.
-- Their backups, their responsibility.
+- Backups are theirs: point the backup folder somewhere off the PC.
+- The installer isn't code-signed yet, so Windows SmartScreen shows "Windows
+  protected your PC" → **More info** → **Run anyway**. A code-signing
+  certificate removes this.
+
+## Testing
+
+- Linux, against the launcher: `app/tests/e2e/local_app.sh`. It covers the
+  setup page, sign-in screen, set-password links and audit record.
+- Unattended: `node desktop/launcher.mjs --smoke file.json --data-dir <dir> --no-window`
+  where the file holds `{licence, name, email, password}`. CI runs this on Windows.
