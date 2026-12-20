@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { supabase, getConfig, type ModuleKey } from '../lib/supabase';
 import { useSession } from '../lib/session';
-import { DEPLOYMENTS, MODULE_INFO, PER_USER_MONTHLY, PRICE_NOTE } from './pricing';
+import { ANNUAL_MONTHS, DEPLOYMENTS, MODULE_INFO, PRICE_NOTE } from './pricing';
 import './sales.css';
 
 const DEMO_USERS = [
@@ -11,6 +11,7 @@ const DEMO_USERS = [
   { email: 'admin@demo.fieldtrace', who: 'Alex — company admin', what: 'People, qualifications, equipment, company setup, the audit trail' },
 ];
 const money = (n: number) => n.toLocaleString('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 0 });
+const price = (n: number | null, base?: boolean) => (n == null ? 'Price on request' : (base ? '' : '+') + money(n));
 
 export default function Sales() {
   const { session } = useSession();
@@ -100,13 +101,13 @@ export default function Sales() {
           {DEPLOYMENTS.map((d) => <div key={d.key} className="s-dep"><h3>{d.name}</h3><p>{d.blurb}</p></div>)}
         </div>
         <table className="s-price">
-          <thead><tr><th>Module</th><th>Hosted, per month</th></tr></thead>
+          <thead><tr><th>Module</th><th>Hosted, per user per month</th><th>Self-hosted or Windows, per user per year</th></tr></thead>
           <tbody>
-            {MODULE_INFO.map((m) => <tr key={m.key}><td>{m.name}{m.base && ' (required)'}</td><td>{m.monthly == null ? 'Price on request' : money(m.monthly)}</td></tr>)}
-            <tr><td>Each signed-in user</td><td>{PER_USER_MONTHLY == null ? 'Price on request' : money(PER_USER_MONTHLY)}</td></tr>
+            {MODULE_INFO.map((m) => <tr key={m.key}><td>{m.name}{m.base && ' (required)'}</td>
+              <td>{price(m.monthly, m.base)}</td><td>{price(m.monthly == null ? null : m.monthly * ANNUAL_MONTHS, m.base)}</td></tr>)}
           </tbody>
         </table>
-        <p className="muted small">{PRICE_NOTE} Self-hosted and Windows licences are quoted per company.</p>
+        <p className="muted small">{PRICE_NOTE} Hosted plans are billed monthly with updates and backups included. Self-hosted and Windows licences are annual and include a year of updates.</p>
       </section>
 
       <section id="contact" className="s-sec">
