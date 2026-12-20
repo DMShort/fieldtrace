@@ -9,7 +9,7 @@ import { ReportStatusBadge, useCompletedWorksheets, type DoneWorksheet } from '.
 import { techniqueShort } from './templates';
 import type { Issue, Report } from './types';
 
-interface Section { id: string; seq: number; worksheet_id: string; worksheet: { id: string; method_code: string; status: string; revision: number; technician_id: string | null; completed_at: string | null; item: { scope: string } | null; technician: { full_name: string } | null } | null }
+interface Section { id: string; seq: number; worksheet_id: string; worksheet: { id: string; method_code: string; status: string; revision: number; entry: string; technician_id: string | null; completed_at: string | null; item: { scope: string } | null; technician: { full_name: string } | null } | null }
 
 const FIELDS = [
   { key: 'summary', label: 'Summary', placeholder: 'Overall findings for the client' },
@@ -23,7 +23,7 @@ export default function ReportPage() {
     .select('*, job:jobs(job_number, title, client:clients(name), site:sites(name)), preparer:company_members!prepared_by(full_name), reviewer:company_members!reviewer_id(full_name), assigned:company_members!assigned_reviewer_id(full_name), reviser:company_members!revised_by(full_name)')
     .eq('id', id!).maybeSingle(), [id]);
   const sections = useLoad(() => supabase.from('report_sections')
-    .select('id, seq, worksheet_id, worksheet:worksheets(id, method_code, status, revision, technician_id, completed_at, item:job_pack_items(scope), technician:company_members!technician_id(full_name))')
+    .select('id, seq, worksheet_id, worksheet:worksheets(id, method_code, status, revision, entry, technician_id, completed_at, item:job_pack_items(scope), technician:company_members!technician_id(full_name))')
     .eq('report_id', id!).is('voided_at', null).order('seq'), [id]);
   const [tick, setTick] = useState(0);
   const r = report.data as Report | null;
@@ -61,7 +61,7 @@ function Sections({ r, secs, locked, onChange }: { r: Report; secs: Section[]; l
       <ul className="plain">{secs.map((s, i) => (
         <li key={s.id} className="line">
           <span><span className="seq">{i + 1}</span> <Badge tone="accent">{techniqueShort(s.worksheet?.method_code ?? '')}</Badge> <Link to={`/worksheets/${s.worksheet_id}`}>{s.worksheet?.item?.scope}</Link>
-            <span className="muted small"> · {s.worksheet?.status === 'completed' ? `submitted by ${s.worksheet?.technician?.full_name} ${fmtDateTime(s.worksheet?.completed_at)}${s.worksheet?.revision ? ` · raw data Rev ${s.worksheet.revision}` : ''}` : 'not submitted for reporting'}</span></span>
+            <span className="muted small"> · {s.worksheet?.status === 'completed' ? `${s.worksheet?.entry === 'office' ? 'results entered' : 'raw data sheet submitted'} by ${s.worksheet?.technician?.full_name} ${fmtDateTime(s.worksheet?.completed_at)}${s.worksheet?.revision ? ` · ${s.worksheet?.entry === 'office' ? 'results' : 'raw data'} Rev ${s.worksheet.revision}` : ''}` : 'not submitted for reporting'}</span></span>
           {!locked && <button className="ghost small danger" onClick={async () => { await voidRecord('report_sections', s.id, 'Removed from report while drafting'); onChange(); }}>Remove</button>}
         </li>))}</ul>
       <ErrorNote msg={err} />

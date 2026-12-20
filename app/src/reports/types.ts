@@ -23,6 +23,8 @@ export interface Worksheet {
   id: string; company_id: string; job_id: string; pack_item_id: string; template: string; method_code: string;
   content: Record<string, unknown>; status: WorksheetStatus; technician_id: string | null; completed_at: string | null;
   locked_at: string | null; voided_at: string | null; updated_at: string;
+  /** site = raw data sheet filled in on the job (Raw data module); office = results typed into the report. */
+  entry: 'site' | 'office';
   revision: number; revision_reason: string | null; revised_at: string | null;
   reviser?: { full_name: string } | null;
   job?: { job_number: string; title: string; client?: { name: string } | null; site?: { name: string } | null } | null;

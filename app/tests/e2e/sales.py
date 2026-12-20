@@ -32,7 +32,7 @@ async def main():
         await pg.click('text=New to Fieldtrace?'); await pg.wait_for_selector('.s-hero h1')
         body = await pg.inner_text('.sales')
         check('sales page: modules, traceability, pricing, hosting options', all(x in body for x in
-              ['Quotes & invoices', 'Timesheets', 'hash', '$49', 'Windows app', 'Works with no signal']), body[:300])
+              ['Quotes & invoices', 'Timesheets', 'hash', '$39', 'Windows app', 'Works with no signal']), body[:300])
         await pg.screenshot(path=f'{SHOTS}/sales-page.png', full_page=True)
         f = pg.locator('.s-form')
         await f.locator('label:has-text("Your name") input').fill('Lee Talbot')

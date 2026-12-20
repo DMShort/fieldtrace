@@ -36,7 +36,7 @@ export default function WorksheetEditor() {
     <section className="report-editor">
       <p className="crumbs"><Link to="/jobs">Jobs</Link> › <Link to={`/jobs/${w.job_id}`}>{w.job?.job_number}</Link> ›</p>
       <PageHeader title={`${w.method_code} — ${w.item?.scope ?? ''}`}
-        sub={<>{t.name} · {w.job?.client?.name}{w.job?.site && ` · ${w.job.site.name}`} {w.status === 'completed' ? <Badge tone="ok">Submitted for reporting</Badge> : <Badge>Draft</Badge>}{w.revision > 0 && <Badge tone="accent">Raw data Rev {w.revision}</Badge>}</>} />
+        sub={<>{t.name} · {w.job?.client?.name}{w.job?.site && ` · ${w.job.site.name}`} {w.entry === 'office' ? <Badge>Results entered in the office</Badge> : <Badge tone="accent">Raw data sheet</Badge>} {w.status === 'completed' ? <Badge tone="ok">Submitted for reporting</Badge> : <Badge>Draft</Badge>}{w.revision > 0 && <Badge tone="accent">{w.entry === 'office' ? 'Results' : 'Raw data'} Rev {w.revision}</Badge>}</>} />
       <Complete ws={w} tick={tick} onChange={() => { ws.reload(); changed(); }} />
       <Header ws={w} template={t} rules={(rules.data ?? []) as TemplateRule[]} locked={locked} onSaved={() => { ws.reload(); changed(); }} />
       <EquipmentPanel ws={w} rows={(eq.data ?? []) as WsEquipment[]} locked={locked} onChange={() => { eq.reload(); changed(); }} />

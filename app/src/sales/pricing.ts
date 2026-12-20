@@ -22,22 +22,24 @@ export const ANNUAL_MONTHS = 10;
 
 export const MODULE_INFO: ModuleInfo[] = [
   {
-    key: 'reports', name: 'Reports', base: true, monthly: 49,
+    key: 'reports', name: 'Reports', base: true, monthly: 39,
     blurb: 'Jobs, job packs and client-ready reports with review and sign-off.',
     points: ['Job packs: techniques, standards, procedures and acceptance criteria per job',
-      'Site worksheets — UT thickness grids, weld results, MT/PT/VT, MFL floors — that work with no signal',
+      'Results tables for each technique — UT thickness, welds, MT/PT/VT, MFL floors — typed into the report',
       'Write → review → issue, with permissions per person and technique',
       'Issued reports frozen with a SHA-256 fingerprint; revisions state what they supersede and why',
       'Technician qualifications, VoCs and eye tests — expired means not authorised',
       'Hash-chained audit trail of every change: who, when, what and why'],
   },
   {
-    key: 'raw_data', name: 'Raw data', monthly: 10,
-    blurb: 'The evidence behind every result: checks, uncertainty and cell history.',
-    points: ['Equipment verification checks against reference blocks, with pass/fail worked out',
-      'Before and after checks linked to each worksheet',
+    key: 'raw_data', name: 'Raw data', monthly: 20,
+    blurb: 'Raw data sheets: the official record of every test, filled in on the job.',
+    points: ['Technicians complete raw data sheets on site at the time of testing — even with no signal',
+      'Equipment, consumable batches and test conditions recorded on every sheet',
+      'Equipment verification checks against reference blocks, with pass/fail worked out',
+      'Before and after checks linked to each sheet',
       'Measurement uncertainty budgets, approved by a Level 3 and versioned',
-      'Full history of every worksheet cell: who changed it, when and why'],
+      'Full history of every cell on a sheet: who changed it, when and why'],
   },
   {
     key: 'timesheets', name: 'Timesheets', monthly: 10,

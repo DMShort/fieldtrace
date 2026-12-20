@@ -55,6 +55,7 @@ select test.ok('admin records external Level 3 approval, named in the audit trai
 -- Worksheet: links, status, cell history
 :as_casey \g /dev/null
 select public.start_worksheet((select id from public.job_pack_items where job_id = :'job' order by seq limit 1)) as ws \gset
+select test.ok('with the Raw data module a worksheet is a raw data sheet (site)', (select entry from public.worksheets where id = :'ws') = 'site');
 insert into public.worksheet_equipment (company_id, worksheet_id, equipment_id) values (:'co', :'ws', :'tg');
 select test.ok('a failed check today shows as the latest, not hidden behind an earlier pass', (public.worksheet_verification_status(:'ws') -> 0 -> 'same_day' ->> 'id') = :'bad');
 update public.equipment_verifications set voided_at = now(), void_reason = 'Probe not zeroed — rechecked' where id = :'bad';
@@ -76,6 +77,11 @@ set role authenticated;
 :as_sam \g /dev/null
 select test.ok('without the module: nothing visible', not exists (select 1 from public.equipment_verifications) and not exists (select 1 from public.uncertainty_budgets));
 select test.fails('without the module: no cell history', format('select public.worksheet_cell_history(%L)', :'ws'), 'Not allowed');
+:as_casey \g /dev/null
+select public.start_worksheet((select id from public.job_pack_items where job_id = :'job' order by seq offset 1 limit 1)) as ws2 \gset
+select test.ok('without the module: results are marked as entered in the office', (select entry from public.worksheets where id = :'ws2') = 'office');
+select test.fails('and can''t be relabelled as a raw data sheet', format('update public.worksheets set entry = %L where id = %L', 'site', :'ws2'), 'change only through');
+select test.ok('existing raw data sheets keep their label', (select entry from public.worksheets where id = :'ws') = 'site');
 
 select format('%s  %s%s', case when ok then 'PASS' else 'FAIL' end, name, case when not ok then '  → ' || coalesce(detail, '') else '' end) from test.results order by n;
 select format('raw data: %s passed, %s failed', count(*) filter (where ok), count(*) filter (where not ok)) from test.results;
