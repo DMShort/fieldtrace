@@ -165,6 +165,10 @@ function Workflow({ r, sections, tick, onChange }: { r: Report; sections: Sectio
           </>)}
         </div>
       )}
+      {r.status !== 'issued' && sections.length > 0 && (
+        <p className="preview-line"><Link className="btn ghost" to={`/reports/${r.id}/preview`}>Preview client copy</Link>
+          <span className="muted small"> See the report exactly as the client will get it — before it's issued.</span></p>
+      )}
       {r.status === 'submitted' && (
         <div className="wf-body">
           <p>Submitted by <strong>{r.preparer?.full_name}</strong> {fmtDateTime(r.submitted_at)}. {r.assigned

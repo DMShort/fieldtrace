@@ -70,6 +70,8 @@ export interface SnapshotSection {
 }
 
 export interface Snapshot {
+  /** A preview of a report not yet issued (nothing frozen). */
+  preview?: boolean;
   report_number: string; revision: number; title: string; issued_at: string; content: Record<string, unknown>;
   supersedes?: { revision: number; issued_at: string; reason: string | null; revised_by: string | null; revised_at: string | null } | null;
   company: { name: string; abn: string | null; address: string | null; phone: string | null; email: string | null; logo_path?: string; brand_colour?: string; footer?: string; accreditation?: { text: string; logo_path?: string } };

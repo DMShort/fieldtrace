@@ -21,7 +21,7 @@ import Schedule from './schedule/Schedule';
 import RawData from './rawdata/RawData';
 import Limits from './reports/Limits';
 import Equipment, { EquipmentDetail } from './pages/Equipment';
-import ClientReport from './reports/ClientReport';
+import ClientReport, { ReportPreview } from './reports/ClientReport';
 import Timesheets from './timesheets/Timesheets';
 import SetPassword from './pages/SetPassword';
 import Commercial from './commercial/Commercial';
@@ -50,6 +50,7 @@ function Routed() {
   return (
     <Routes>
       <Route path="reports/:id/issued/:issueId" element={<ClientReport />} />
+      <Route path="reports/:id/preview" element={<ReportPreview />} />
       <Route path=":kind/:id/sent/:issueId" element={<CommercialPrint />} />
       <Route path=":kind/:id/print" element={<CommercialPrint />} />
       <Route element={<Layout />}>

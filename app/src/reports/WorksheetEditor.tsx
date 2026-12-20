@@ -1,4 +1,5 @@
 import WorksheetRawData from '../rawdata/WorksheetRawData';
+import { GridPanel } from '../thickness/GridEditor';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -43,7 +44,7 @@ export default function WorksheetEditor() {
       {hasModule('raw_data') && <WorksheetRawData ws={w} template={t} locked={locked} tick={tick} onChange={() => { ws.reload(); changed(); }} />}
       <ConsumablesPanel ws={w} rows={(cons.data ?? []) as WsConsumable[]} locked={locked} required={((rules.data ?? []) as TemplateRule[]).some((r) => r.key === '_consumables')} onChange={() => { cons.reload(); changed(); }} />
       {t.kind === 'thickness'
-        ? <ThicknessGrid ws={w} rows={(rows.data ?? []) as Row[]} locked={locked} onChange={() => { rows.reload(); changed(); }} />
+        ? <ThicknessGrid ws={w} rows={(rows.data ?? []) as Row[]} locked={locked} onChange={() => { rows.reload(); changed(); }} onWorksheetChange={() => { ws.reload(); rows.reload(); changed(); }} />
         : <ResultsGrid ws={w} template={t} rows={(rows.data ?? []) as Row[]} locked={locked} onChange={() => { rows.reload(); changed(); }} onWorksheetChange={() => { ws.reload(); rows.reload(); changed(); }} />}
       <PhotosPanel ws={w} rows={(rows.data ?? []) as Row[]} locked={locked} />
       <EditLog ws={w} template={t} tick={tick} />
@@ -111,8 +112,9 @@ function Header({ ws, template, rules, locked, onSaved }: { ws: Worksheet; templ
   const sections = ['Technique', 'Item', 'Test conditions', 'Results'] as const;
 
   async function save(edited: Record<string, unknown>) {
-    const next = { ...edited, row_defaults: ws.content?.row_defaults };
+    const next = { ...edited, row_defaults: ws.content?.row_defaults, grid: ws.content?.grid };
     if (next.row_defaults === undefined) delete next.row_defaults;
+    if (next.grid === undefined) delete next.grid;
     if (locked || JSON.stringify(next) === JSON.stringify(ws.content)) return;
     const { error } = await supabase.from('worksheets').update({ content: next }).eq('id', ws.id);
     if (error) setErr(friendlyError(error.message)); else { setErr(null); setSaved(new Date().toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' })); onSaved(); }
@@ -294,7 +296,7 @@ async function saveCell(row: Row, key: string, value: unknown) {
 
 // Thickness readings ------------------------------------------------------------------------------
 
-function ThicknessGrid({ ws, rows, locked, onChange }: { ws: Worksheet; rows: Row[]; locked: boolean; onChange: () => void }) {
+function ThicknessGrid({ ws, rows, locked, onChange, onWorksheetChange }: { ws: Worksheet; rows: Row[]; locked: boolean; onChange: () => void; onWorksheetChange: () => void }) {
   const [err, setErr] = useState<string | null>(null);
   const [paste, setPaste] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -308,7 +310,8 @@ function ThicknessGrid({ ws, rows, locked, onChange }: { ws: Worksheet; rows: Ro
   }, [rows, nominal, min]);
   async function add(items: { location: string | null; value: number | null; comment: string | null }[]) {
     setBusy(true);
-    let last = rows.length ? String(rows[rows.length - 1].data.location ?? '') : null;
+    const listed = rows.filter((x) => x.data.gr == null);   // grid cells are named by the grid
+    let last = listed.length ? String(listed[listed.length - 1].data.location ?? '') : null;
     const data = items.map((it) => { const location = it.location ?? nextLocations(last, 1)[0]; last = location;
       return Object.fromEntries(Object.entries({ location, value: it.value, comment: it.comment }).filter(([, v]) => v !== null)); });
     const { error } = await insertRows(ws, rows, data);
@@ -332,13 +335,15 @@ function ThicknessGrid({ ws, rows, locked, onChange }: { ws: Worksheet; rows: Ro
         <span>Average <b>{f2(stats.avg)}</b></span><span>Nominal <b>{f2(nominal)}</b></span><span>Min allowable <b>{f2(min)}</b></span>
         {stats.belowMin > 0 && <Badge tone="bad">{stats.belowMin} below minimum</Badge>}
       </div>
-      {rows.length === 0 ? <Empty>No readings yet. Add rows or paste them from a spreadsheet or gauge export.</Empty> : (
+      <GridPanel ws={ws} rows={rows} locked={locked} onChange={onChange} onWorksheetChange={onWorksheetChange} />
+      <h4 className="tg-listhead">Reading list</h4>
+      {rows.length === 0 ? <Empty>No readings yet. Fill in the grid, add rows, or paste them from a spreadsheet or gauge export.</Empty> : (
         <table className="tbl grid">
           <thead><tr><th>#</th><th>Location</th><th>Reading</th><th>Status</th><th>Comment</th><th></th></tr></thead>
           <tbody ref={ref}>{rows.map((row, i) => {
             const st = readingStatus(num(row.data.value), nominal, min);
             return (
-              <tr key={row.id} className={st === 'below_min' ? 'lowrow' : ''}>
+              <tr key={`${row.id}:${String(row.data.value ?? '')}:${String(row.data.location ?? '')}`} className={st === 'below_min' ? 'lowrow' : ''}>
                 <td className="muted">{i + 1}</td>
                 <td><input data-row={i} data-col="location" defaultValue={String(row.data.location ?? '')} disabled={locked} onKeyDown={onKey} onBlur={(e) => e.target.value.trim() && cell(row, 'location', e.target.value.trim())} /></td>
                 <td><input data-row={i} data-col="value" className="num" inputMode="decimal" defaultValue={row.data.value == null ? '' : String(row.data.value)} disabled={locked} onKeyDown={onKey}

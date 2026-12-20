@@ -94,3 +94,7 @@ echo "── local links"
 fresh ft_test_local
 psql "$BASE/ft_test_local" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql > /dev/null
 psql "$BASE/ft_test_local" -X -q -f supabase/tests/local_links.sql 2>&1 | grep -v '^$'
+echo "── preview"
+fresh ft_test_preview
+psql "$BASE/ft_test_preview" -q -v ON_ERROR_STOP=1 -f supabase/seed/demo.sql > /dev/null
+psql "$BASE/ft_test_preview" -X -q -f supabase/tests/preview.sql 2>&1 | grep -v '^$'

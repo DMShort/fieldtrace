@@ -27,4 +27,5 @@ run schedule
 run accounting
 run pdf
 run rawdata
+run thickness_grid              # needs WebGL (SwiftShader) for the 3D view
 exit $fail

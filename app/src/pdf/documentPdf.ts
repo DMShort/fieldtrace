@@ -5,6 +5,7 @@ import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interface
 import type { Snapshot, SnapshotSection } from '../reports/types';
 import type { DocSnapshot } from '../commercial/common';
 import { money, qty } from '../commercial/common';
+import { colourFor, inkFor, layout, legend, matrix, readSpec, scaleFor } from '../thickness/grid';
 import { isBadResult, num, readingStatus, templateFor } from '../reports/templates';
 import { itemSummary } from '../reports/items';
 import { fmtDate } from '../lib/format';
@@ -145,6 +146,7 @@ async function section(x: SnapshotSection, n: number | null, load: Loader): Prom
     out.push({ text: [`Points: `, { text: String(x.rows.length), bold: true }, `   Minimum: `, { text: `${f2(vals.length ? Math.min(...vals) : null)} mm`, bold: true },
       `   Maximum: `, { text: `${f2(vals.length ? Math.max(...vals) : null)} mm`, bold: true },
       ...(nominal !== null ? [`   Nominal: `, { text: `${f2(nominal)} mm`, bold: true }] : []), ...(min !== null ? [`   Min. allowable: `, { text: `${f2(min)} mm`, bold: true }] : [])], margin: [0, 0, 0, 4] });
+    out.push(...await thicknessFigures(c, x.rows, x.scope));
     out.push(grid(['#', 'Location', 'Thickness (mm)', 'Result', 'Comment'], x.rows.map((r, k) => {
       const st = readingStatus(num(r.value), nominal, min);
       const low = st === 'below_min' ? { fillColor: '#fde8e8' } : {};
@@ -172,11 +174,18 @@ async function section(x: SnapshotSection, n: number | null, load: Loader): Prom
     ], unbreakable: true }));
     for (let i = 0; i < cells.length; i += 2) out.push({ columns: [cells[i], cells[i + 1] ?? { text: '' }], columnGap: 14 });
   }
-  out.push({ text: `Tested by ${x.technician.name}, ${fmtDate(String(c.test_date ?? x.technician.completed_at))}`, style: 'small', margin: [0, 4, 0, 0] });
+  out.push({ text: x.technician.name ? `Tested by ${x.technician.name}, ${fmtDate(String(c.test_date ?? x.technician.completed_at))}` : 'Results not yet submitted for reporting', style: 'small', margin: [0, 4, 0, 0] });
   return out;
 }
 
 export async function reportPdf(s: Snapshot, load: Loader): Promise<TDocumentDefinitions> {
+  const def = await reportPdfBody(s, load);
+  // A preview carries a watermark so it can never pass as the issued copy.
+  if (s.preview) def.watermark = { text: 'PREVIEW — NOT ISSUED', color: '#b42318', opacity: 0.12, bold: true, fontSize: 54, angle: -40 };
+  return def;
+}
+
+async function reportPdfBody(s: Snapshot, load: Loader): Promise<TDocumentDefinitions> {
   const co = s.company as Co;
   const brand = co.brand_colour ?? '#222222';
   const c = s.content ?? {};
@@ -184,7 +193,7 @@ export async function reportPdf(s: Snapshot, load: Loader): Promise<TDocumentDef
   const testers = [...new Map(s.sections.map((x) => [x.technician.name + x.method.code, x])).values()];
   const ref = `${s.report_number} Rev ${s.revision}`;
   const body: Content[] = [
-    await header(co, load, 'Non-destructive testing report', [['Report no.', s.report_number], ['Revision', String(s.revision)], ['Date issued', fmtDate(s.issued_at)]], false),
+    await header(co, load, 'Non-destructive testing report', [['Report no.', s.report_number], ['Revision', String(s.revision)], ['Date issued', s.preview ? 'Not issued (preview)' : fmtDate(s.issued_at)]], false),
     rule(brand),
     ...(await accreditation(co, load)),
     { text: s.title, style: 'title' },
@@ -259,4 +268,35 @@ export async function downloadPdf(def: TDocumentDefinitions, fileName: string) {
   const vfs = (fonts as unknown as { pdfMake?: { vfs: Record<string, string> }; default?: { pdfMake?: { vfs: Record<string, string> } } & Record<string, string> });
   (pdfMake as unknown as { vfs: Record<string, string> }).vfs = vfs.pdfMake?.vfs ?? vfs.default?.pdfMake?.vfs ?? (vfs.default as Record<string, string>);
   pdfMake.createPdf(def).download(fileName.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() + '.pdf');
+}
+
+/** Thickness grid: colour map table, legend and a 3D picture. */
+async function thicknessFigures(c: Record<string, unknown>, rows: Record<string, unknown>[], scope: string): Promise<Content[]> {
+  const spec = readSpec(c.grid);
+  if (!spec) return [];
+  const values = matrix(layout(spec, rows).cells);
+  const scale = scaleFor(values.flat(), num(c.nominal), num(c.min_allowed));
+  const fs = spec.cols > 16 ? 6 : spec.cols > 10 ? 7 : 8;
+  const head: TableCell[] = [{ text: `${spec.rowName} \\ ${spec.colName}`, style: 'small', fontSize: fs - 1, fillColor: '#eceff1' },
+    ...spec.colLabels.map((l) => ({ text: l, bold: true, fontSize: fs, alignment: 'center', fillColor: '#eceff1' }) as TableCell)];
+  const body: TableCell[][] = values.map((row, r) => [{ text: spec.rowLabels[r], bold: true, fontSize: fs, fillColor: '#eceff1' } as TableCell,
+    ...row.map((v) => { const bg = colourFor(v, scale); return { text: v === null ? '—' : v.toFixed(2), fontSize: fs, alignment: 'center', fillColor: bg, color: inkFor(bg) } as TableCell; })]);
+  const out: Content[] = [
+    { text: [{ text: 'Thickness map (mm)', bold: true }, spec.shape === 'pipe'
+      ? ` — pipe${spec.od ? ` ${spec.od} mm OD` : ''}, ${spec.rowName.toLowerCase()}s along the pipe, positions clockwise from 12 o'clock looking from ${spec.rowName.toLowerCase()} ${spec.rowLabels[0]}`
+      : ` — ${spec.rowName.toLowerCase()}s × ${spec.colName.toLowerCase()}s as laid out on the item`], style: 'small', margin: [0, 2, 0, 3] },
+    { table: { headerRows: 1, dontBreakRows: true, widths: ['auto', ...spec.colLabels.map(() => '*')], body: [head, ...body] },
+      layout: { hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => '#999', vLineColor: () => '#999' }, margin: [0, 0, 0, 4] },
+    { columns: legend(scale).map((l) => ({ width: 'auto', columns: [{ canvas: [{ type: 'rect', x: 0, y: 1, w: 7, h: 7, color: l.colour }], width: 10 }, { text: l.label, fontSize: 7, width: 'auto' }], columnGap: 2 })), columnGap: 10, margin: [0, 0, 0, 6] } as Content,
+  ];
+  try {
+    const m = await import('../thickness/scene3d');
+    const input = { spec, values, scale, exaggeration: 1 };
+    const sides = spec.shape === 'pipe' ? (['front', 'back'] as const) : (['front'] as const);
+    const imgs = sides.map((side) => m.renderImage({ ...input, side }, 1200, 760, 'image/jpeg')).filter((x): x is string => !!x);
+    if (imgs.length === 2) out.push({ columns: imgs.map((img, k) => ({ stack: [{ image: img, width: 245 }, { text: k ? 'Other side' : 'One side', style: 'small', alignment: 'center' }] })), columnGap: 8, margin: [0, 2, 0, 2] });
+    else if (imgs.length) out.push({ image: imgs[0], width: 400, alignment: 'center', margin: [0, 2, 0, 2] });
+    if (imgs.length) out.push({ text: `3D thickness view — ${scope}. ${m.exaggerationNote(input)}.`, style: 'small', alignment: 'center', margin: [0, 0, 0, 6] });
+  } catch { /* no WebGL: the map above has every reading */ }
+  return out;
 }

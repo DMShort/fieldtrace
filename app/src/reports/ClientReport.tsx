@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSession } from '../lib/session';
 import { SendButton, SendHistory } from '../sharing/SendToClient';
 import { PdfButton } from '../pdf/PdfButton';
@@ -11,6 +11,9 @@ import { isBadResult, num, readingStatus, templateFor } from './templates';
 import { itemSummary } from './items';
 import type { Issue, Snapshot, SnapshotSection } from './types';
 import { Thumb } from '../components/Attachments';
+import { layout, matrix, readSpec, scaleFor } from '../thickness/grid';
+import { Image3D, Legend, Map2D } from '../thickness/GridViews';
+import '../thickness/thickness.css';
 import './client-report.css';
 
 // The client copy, rendered only from the frozen issued snapshot. One report,
@@ -45,6 +48,29 @@ export default function ClientReport() {
   );
 }
 
+/** Preview of a report before it's issued: the client copy as it stands now, marked as a preview. */
+export function ReportPreview() {
+  const { id } = useParams();
+  const prev = useLoad(() => supabase.rpc('preview_report', { p_report: id! }), [id]);
+  const s = prev.data as Snapshot | null;
+  if (prev.loading && !s) return <p className="muted center">Loading…</p>;
+  if (!s) return <p className="center">{prev.error ? String(prev.error) : 'Report not found.'} <Link to={`/reports/${id}`}>Back</Link></p>;
+  const name = `${s.report_number} Rev ${s.revision} PREVIEW - ${s.title}`.replace(/[^\p{L}\p{N} ._-]/gu, '');
+  return (
+    <div className="paper-wrap">
+      <div className="paper-tools no-print">
+        <Link to={`/reports/${id}`}>← Back to report</Link>
+        <span className="muted small"><b>Preview</b> — what the client will get if Rev {s.revision} is issued as it stands. Nothing is issued or sent from here.</span>
+        <span className="tools-right">
+          <button className="ghost" onClick={() => prev.reload()}>Refresh</button>
+          <PdfButton report={s} fileName={name} />
+          <button className="ghost" onClick={() => { const t = document.title; document.title = name; window.print(); document.title = t; }}>Print</button></span>
+      </div>
+      <ReportPaper s={s} />
+    </div>
+  );
+}
+
 const f2 = (v: number | null) => (v === null ? '—' : v.toFixed(2));
 
 export function ReportPaper({ s }: { s: Snapshot }) {
@@ -52,7 +78,7 @@ export function ReportPaper({ s }: { s: Snapshot }) {
   const methods = s.sections.map((x) => x.method.code);
   const testers = [...new Map(s.sections.map((x) => [x.technician.name + x.method.code, x])).values()];
   return (
-    <article className="paper" style={brandStyle(s.company)}>
+    <article className={`paper${s.preview ? ' preview' : ''}`} style={brandStyle(s.company)} data-watermark={s.preview ? 'PREVIEW — NOT ISSUED' : undefined}>
       <header className="p-head">
         <div>
           <BrandName c={s.company} />
@@ -63,7 +89,7 @@ export function ReportPaper({ s }: { s: Snapshot }) {
           <table className="p-kv"><tbody>
             <tr><th>Report no.</th><td>{s.report_number}</td></tr>
             <tr><th>Revision</th><td>{s.revision}</td></tr>
-            <tr><th>Date issued</th><td>{fmtDate(s.issued_at)}</td></tr>
+            <tr><th>Date issued</th><td>{s.preview ? 'Not issued (preview)' : fmtDate(s.issued_at)}</td></tr>
           </tbody></table>
         </div>
       </header>
@@ -170,6 +196,7 @@ function Section({ n, x }: { n: number | null; x: SnapshotSection }) {
           <span>Points: <b>{x.rows.length}</b></span><span>Minimum: <b>{f2(vals.length ? Math.min(...vals) : null)} mm</b></span><span>Maximum: <b>{f2(vals.length ? Math.max(...vals) : null)} mm</b></span>
           {nominal !== null && <span>Nominal: <b>{f2(nominal)} mm</b></span>}{min !== null && <span>Min. allowable: <b>{f2(min)} mm</b></span>}
         </div>
+        <ThicknessFigures content={c} rows={x.rows} label={x.scope} />
         <table className="p-table"><thead><tr><th>#</th><th>Location</th><th>Thickness (mm)</th><th>Result</th><th>Comment</th></tr></thead>
           <tbody>{x.rows.map((r, k) => {
             const st = readingStatus(num(r.value), nominal, min);
@@ -189,7 +216,23 @@ function Section({ n, x }: { n: number | null; x: SnapshotSection }) {
           <figure key={k} className="p-photo"><Thumb path={ph.path} alt={ph.caption ?? ''} />
             <figcaption>Photo {n ? `${n}.` : ''}{k + 1}{ph.caption && ` — ${ph.caption}`}{ph.row && <span className="p-small"> (row {ph.row}{ph.item && `, ${ph.item}`})</span>}</figcaption></figure>))}</div>
       </>}
-      <p className="p-small">Tested by {x.technician.name}, {fmtDate(String(c.test_date ?? x.technician.completed_at))}</p>
+      <p className="p-small">{x.technician.name ? <>Tested by {x.technician.name}, {fmtDate(String(c.test_date ?? x.technician.completed_at))}</> : 'Results not yet submitted for reporting'}</p>
     </section>
+  );
+}
+
+/** Thickness grid on the report: colour map, legend and a 3D picture. */
+function ThicknessFigures({ content, rows, label }: { content: Record<string, unknown>; rows: Record<string, unknown>[]; label: string }) {
+  const spec = useMemo(() => readSpec(content.grid), [content.grid]);
+  const values = useMemo(() => (spec ? matrix(layout(spec, rows).cells) : []), [spec, rows]);
+  const scale = useMemo(() => scaleFor(values.flat(), num(content.nominal), num(content.min_allowed)), [values, content.nominal, content.min_allowed]);
+  if (!spec) return null;
+  return (
+    <div className="p-tgrid">
+      <p className="p-small"><b>Thickness map (mm)</b> — {spec.shape === 'pipe' ? `pipe${spec.od ? ` ${spec.od} mm OD` : ''}, ${spec.rowName.toLowerCase()}s along the pipe, positions clockwise from 12 o'clock looking from ${spec.rowName.toLowerCase()} ${spec.rowLabels[0]}` : `${spec.rowName.toLowerCase()}s × ${spec.colName.toLowerCase()}s as laid out on the item`}</p>
+      <Map2D spec={spec} values={values} scale={scale} compact={spec.cols > 12} />
+      <Legend scale={scale} />
+      <Image3D spec={spec} values={values} scale={scale} alt={label} />
+    </div>
   );
 }
