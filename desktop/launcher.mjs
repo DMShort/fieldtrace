@@ -31,7 +31,7 @@ import net from 'node:net';
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync, statSync, cpSync, renameSync, openSync, appendFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync, statSync, cpSync, renameSync, openSync, closeSync, appendFileSync } from 'node:fs';
 import { join, resolve, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir, platform } from 'node:os';
@@ -138,18 +138,27 @@ async function startDatabase() {
     ...(WIN ? [] : ['-c', 'unix_socket_directories=']),];
   const out = openSync(join(P.logs, 'postgres.log'), 'a');
   postgres = spawn(EXE('postgres'), pgArgs, { windowsHide: true, stdio: ['ignore', out, out] });
+  closeSync(out);
   let exited = null;
   postgres.once('exit', (code) => { exited = code; });
-  for (let i = 0; i < 120; i++) {
+  let up = false;
+  for (let i = 0; i < 120 && !up; i++) {
     await sleep(500);
-    if (exited !== null) {
-      // e.g. started from an elevated (administrator) process: pg_ctl can start it with reduced rights.
-      warn(`postgres exited (${exited}); trying pg_ctl`);
-      postgres = null;
-      run(EXE('pg_ctl'), ['start', '-D', P.pgdata, '-l', join(P.logs, 'postgres.log'), '-o', pgArgs.slice(2).join(' '), '-w', '-t', '60']);
-      break;
+    if (exited !== null) break;
+    try { const c = new pg.Client({ connectionString: dbUrl('postgres') }); await c.connect(); await c.end(); up = true; } catch { /* starting */ }
+  }
+  if (!up) {
+    // Started from an administrator (elevated) process, PostgreSQL refuses to run; pg_ctl starts it
+    // with reduced rights instead. Rare: shortcuts run Fieldtrace as the signed-in user.
+    warn(`postgres exited (${exited}); starting it with pg_ctl`);
+    postgres = null;
+    const ctlLog = join(P.logs, 'postgres-ctl.log');
+    try {
+      run(EXE('pg_ctl'), ['start', '-D', P.pgdata, '-l', ctlLog, '-o', pgArgs.slice(2).join(' '), '-w', '-t', '90']);
+    } catch (e) {
+      let tail = ''; try { tail = readFileSync(ctlLog, 'utf8').split('\n').slice(-15).join('\n'); } catch { /* no log */ }
+      throw new Error(`${e.message}\n${tail}`);
     }
-    try { const c = new pg.Client({ connectionString: dbUrl('postgres') }); await c.connect(); await c.end(); break; } catch { /* starting */ }
   }
   const c = new pg.Client({ connectionString: dbUrl('postgres') });
   await c.connect();
