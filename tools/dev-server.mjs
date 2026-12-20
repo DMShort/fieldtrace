@@ -103,6 +103,17 @@ async function auth(req, res, path, url) {
     return send(res, 200, session(user));
   }
   const claims = verifyJwt((req.headers.authorization ?? '').replace(/^Bearer /i, ''));
+  if (path === '/invite' && req.method === 'POST') {
+    // Local stand-in for Supabase's admin invite (used by `fieldtrace-admin provision --supabase-url --service-key`).
+    // The service key is the local one: FT_SERVICE_KEY, default "local-service-key".
+    if ((req.headers.authorization ?? '').replace(/^Bearer /i, '') !== (process.env.FT_SERVICE_KEY ?? 'local-service-key')) return send(res, 401, { msg: 'Invalid service key' });
+    const email = String(body.email ?? '').trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return send(res, 422, { msg: 'Invalid email' });
+    const existing = (await pool.query('select * from auth.users where lower(email) = $1', [email])).rows[0];
+    const user = existing ?? (await pool.query('insert into auth.users (email, encrypted_password) values ($1, $2) returning *', [email, hashPassword(randomBytes(24).toString('hex'))])).rows[0];
+    console.log(`[auth] invite link for ${email}: ${linkFor(user, body.redirect_to ?? url.searchParams.get('redirect_to'), 'invite')}`);
+    return send(res, 200, { id: user.id, email });
+  }
   if (path === '/recover') {
     // Local: no email — the reset link is printed here instead.
     const { rows } = await pool.query('select * from auth.users where lower(email) = lower($1)', [body.email]);

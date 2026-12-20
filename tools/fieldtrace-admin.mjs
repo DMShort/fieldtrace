@@ -10,7 +10,8 @@
 // Install / operations commands (vendor or customer IT):
 //   migrate   --db-url postgres://...            install or update the database schema
 //   provision --db-url ... --licence <key-or-file> --admin-email a@b --admin-name "Name"
-//             [--supabase-url https://x.supabase.co --service-key ...]   (sends the admin invite)
+//             [--supabase-url https://x.supabase.co --service-key ... --app-url https://fieldtrace.yourco.com.au]
+//             (sends the admin invite; --app-url makes the link open your hosted app)
 //   verify-chain --db-url ... --company <uuid>   check the audit trail hash chain
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
@@ -134,14 +135,18 @@ const commands = {
         [p.company, need('admin-email'), need('admin-name'), p.modules.filter((m) => MODULE_KEYS.includes(m)), p.valid_until]);
       const company = rows[0].id;
       await client.query(`select set_config('ft.change_reason', $1, true)`, [`Licence ${p.licence_id} installed`]);
+      // Seat limit from the licence (applying a new key in the app does the same).
+      await client.query('update public.company_modules set seats = $2 where company_id = $1', [company, p.seats ?? null]);
       await client.query('insert into public.licences (company_id, licence_id, token, payload, valid_until) values ($1,$2,$3,$4,$5)',
         [company, p.licence_id, token, p, p.valid_until]);
       await client.query('commit');
-      console.log(`✔ Company "${p.company}" created (${company}), mode ${p.deployment}`);
+      console.log(`✔ Company "${p.company}" created (${company}), mode ${p.deployment}, ${p.seats ? `${p.seats} seats` : 'no seat limit'}`);
     } catch (e) { await client.query('rollback'); throw e; } finally { await client.end(); }
 
     if (args['supabase-url'] && args['service-key']) {
-      const r = await fetch(`${args['supabase-url'].replace(/\/$/, '')}/auth/v1/invite`, {
+      // --app-url: where the app is hosted, so the invite link opens the set-password page there.
+      const redirect = args['app-url'] ? `?redirect_to=${encodeURIComponent(`${args['app-url'].replace(/\/$/, '')}/set-password`)}` : '';
+      const r = await fetch(`${args['supabase-url'].replace(/\/$/, '')}/auth/v1/invite${redirect}`, {
         method: 'POST',
         headers: { apikey: args['service-key'], Authorization: `Bearer ${args['service-key']}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: args['admin-email'] }),

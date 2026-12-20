@@ -338,3 +338,5 @@ label.chk.big { white-space: normal; align-items: flex-start; gap: 10px; } label
 .gs-list li.done .gs-tick { background: var(--accent); border-color: var(--accent); color: #0b0f14; }
 
 .modal.wide { width: min(980px, 96vw); max-width: 96vw; }
+
+.lic-mods { display: grid; gap: 4px; margin: 0 0 6px; }

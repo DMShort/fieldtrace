@@ -7,14 +7,16 @@ export function Placeholder({ title, note }: { title: string; note?: string }) {
 
 // Wraps a module page: shows an upgrade notice if the company hasn't licensed it.
 export function ModuleGate({ module, title, children }: { module: ModuleKey; title: string; children: React.ReactNode }) {
-  const { hasModule } = useSession();
+  const { hasModule, mode } = useSession();
   if (!hasModule(module)) {
     return (
       <section>
         <h1>{title}</h1>
         <div className="card locked-card">
           <p><strong>{title}</strong> isn't part of your licence.</p>
-          <p className="muted">Your admin can add it from Fieldtrace sales. Existing records stay readable.</p>
+          <p className="muted">{mode === 'hosted'
+            ? 'To add it, your admin can contact DS Technical.'
+            : 'To add it, your admin can ask DS Technical for a licence key that includes it, then paste it under Admin → Licence.'} Anything already recorded stays readable.</p>
         </div>
       </section>
     );
